@@ -14,7 +14,7 @@ export function WordSkeleton() {
       <div aria-hidden>
         <Sheet>
           <div className={`${bar} ml-auto h-5 w-32`} />
-          <div className={`${bar} mt-4 h-12 w-2/3 md:h-16`} />
+          <div className={`${bar} mt-4 h-9 w-2/3 md:h-10`} />
           <div className={`${bar} mt-7 h-5 w-full`} />
           <div className={`${bar} mt-3 h-5 w-4/5`} />
           <div className={`${bar} mt-7 h-6 w-3/5`} />

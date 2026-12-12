@@ -2,8 +2,20 @@
 export const paths = {
   landing: '/',
   login: '/login',
+  /** The sign-in page, told which notebook page to open once the person is signed in. */
+  loginThenOpen: (next: string) => `/login?next=${encodeURIComponent(next)}`,
   notebook: '/app',
-  newWord: '/app/new',
+  topic: (id: string) => `/app/topics/${id}`,
+  /** The "topic" that holds every word without one. */
+  unsorted: '/app/topics/unsorted',
   word: (id: string) => `/app/words/${id}`,
   editWord: (id: string) => `/app/words/${id}/edit`,
+  /** A test on the words that are due (spaced repetition), or on one topic. */
+  review: '/app/review',
+  /** A test on one topic's words. `id` is a topic's id, or `unsorted`. */
+  reviewTopic: (id: string) => `/app/review?topic=${encodeURIComponent(id)}`,
+  /** The topics that were shared, for anyone to read. */
+  library: '/app/library',
+  /** One shared topic, read-only. `id` is the topic's id. */
+  libraryTopic: (id: string) => `/app/library/${id}`,
 }

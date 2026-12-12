@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { signIn } from '../../api/auth.ts'
-import { ApiError } from '../../api/words.ts'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { signIn, signUp } from '../../api/auth.ts'
+import { ApiError } from '../../api/http.ts'
 import { errorText, field, primaryButton } from '../../components/styles.ts'
-import { Wordmark } from '../../components/Wordmark.tsx'
+import { Logo } from '../../components/Logo.tsx'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
 import { paths } from '../../routes.ts'
 import { MascotScene, type Mood, type Point } from './MascotScene.tsx'
+import { SocialButtons } from './SocialButtons.tsx'
+import { safeNextPath, socialFailureMessage } from './socialSignIn.ts'
 
 /** Good enough to catch typos; the server has the final say on whether an address is real. */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -14,7 +16,59 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** How long the mascots celebrate before the notebook opens, in milliseconds. */
 const CELEBRATION = 900
 
+/** The same limits as the server (backend/src/auth/auth.rules.ts). */
+const PASSWORD_MIN = 8
+const PASSWORD_MAX = 128
+const NAME_MAX = 120
+
 type Status = 'idle' | 'invalid' | 'sending' | 'done'
+
+/** Signing in to an account that exists, or making a new one. */
+type Mode = 'sign-in' | 'sign-up'
+
+/** What changes on the page between the two modes. */
+const WORDING: Record<
+  Mode,
+  {
+    title: string
+    greeting: string
+    heading: string
+    lead: string
+    submit: string
+    sending: string
+    switchQuestion: string
+    switchAction: string
+  }
+> = {
+  'sign-in': {
+    title: 'Sign in',
+    greeting: 'good to see you',
+    heading: 'Welcome back',
+    lead: 'Sign in to open your notebook.',
+    submit: 'Sign in',
+    sending: 'Signing in…',
+    switchQuestion: 'New here?',
+    switchAction: 'Create an account',
+  },
+  'sign-up': {
+    title: 'Create account',
+    greeting: 'nice to meet you',
+    heading: 'Start your notebook',
+    lead: 'Make an account to keep your words.',
+    submit: 'Create account',
+    sending: 'Creating account…',
+    switchQuestion: 'Already have an account?',
+    switchAction: 'Sign in',
+  },
+}
+
+function checkName(name: string) {
+  if (name.trim() === '') return 'Enter your name.'
+  if (Array.from(name.trim()).length > NAME_MAX) {
+    return `Your name can be at most ${NAME_MAX} characters.`
+  }
+  return null
+}
 
 function checkEmail(email: string) {
   if (email.trim() === '') return 'Enter your email.'
@@ -22,8 +76,14 @@ function checkEmail(email: string) {
   return null
 }
 
-function checkPassword(password: string) {
-  return password === '' ? 'Enter your password.' : null
+function checkPassword(password: string, mode: Mode) {
+  if (password === '') return 'Enter your password.'
+  // Only a new password must be long enough; an existing one is for the server to judge.
+  if (mode === 'sign-up' && password.length < PASSWORD_MIN) {
+    return `Use at least ${PASSWORD_MIN} characters.`
+  }
+  if (password.length > PASSWORD_MAX) return `Use at most ${PASSWORD_MAX} characters.`
+  return null
 }
 
 /** Roughly where the last typed character sits in a text field, so the mascots can watch it. */
@@ -36,40 +96,72 @@ function typingPoint(input: HTMLInputElement): Point {
 /**
  * The sign-in page, at /login. Full width: the form on one side, the mascots on the other
  * (above the form on narrow screens). The mascots' mood follows what happens in the form.
+ *
+ * There are two ways in: Google or Facebook (the buttons on top, a real sign-in handled by
+ * the server), or the email form under them, which can also make a new account
+ * ("Create an account", or /login?mode=sign-up).
+ *
+ * A notebook page that needs a signed-in person sends them here as /login?next=<that page>;
+ * they are taken back there once signed in.
  */
 export function LoginPage() {
-  usePageTitle('Sign in')
   const navigate = useNavigate()
+  // A sign-in with Google or Facebook that did not work comes back here with the reason
+  // in the address: /login?error=cancelled&provider=google.
+  const [searchParams] = useSearchParams()
+  const socialFailure = socialFailureMessage(
+    searchParams.get('error'),
+    searchParams.get('provider'),
+  )
+  const next = safeNextPath(searchParams.get('next'))
 
+  const [mode, setMode] = useState<Mode>(
+    searchParams.get('mode') === 'sign-up' ? 'sign-up' : 'sign-in',
+  )
+  const wording = WORDING[mode]
+  usePageTitle(wording.title)
+
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   /** Fields the user has filled in and left, or tried to send; only these show their error. */
-  const [touched, setTouched] = useState({ email: false, password: false })
-  const [focused, setFocused] = useState<'email' | 'password' | null>(null)
-  const [status, setStatus] = useState<Status>('idle')
+  const [touched, setTouched] = useState({ name: false, email: false, password: false })
+  const [focused, setFocused] = useState<'name' | 'email' | 'password' | null>(null)
+  // Coming back from a failed sign-in, the mascots are already sorry about it.
+  const [status, setStatus] = useState<Status>(socialFailure ? 'invalid' : 'idle')
   const [failure, setFailure] = useState<string | null>(null)
   const [attempts, setAttempts] = useState(0)
   const [gaze, setGaze] = useState<Point | null>(null)
 
+  const nameInput = useRef<HTMLInputElement>(null)
   const emailInput = useRef<HTMLInputElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
 
+  const nameError = mode === 'sign-up' && touched.name ? checkName(name) : null
   const emailError = touched.email ? checkEmail(email) : null
-  const passwordError = touched.password ? checkPassword(password) : null
+  const passwordError = touched.password ? checkPassword(password, mode) : null
 
-  // Open the notebook once the mascots have had their moment.
+  // Open the notebook (or the page the person came from) once the mascots have had their moment.
   useEffect(() => {
     if (status !== 'done') return
-    const timer = setTimeout(() => navigate(paths.notebook), CELEBRATION)
+    const timer = setTimeout(() => navigate(next ?? paths.notebook, { replace: true }), CELEBRATION)
     return () => clearTimeout(timer)
-  }, [status, navigate])
+  }, [status, navigate, next])
 
   let mood: Mood = 'idle'
   if (status === 'done') mood = 'happy'
   else if (status === 'invalid') mood = 'sad'
   else if (focused === 'password') mood = showPassword ? 'peeking' : 'shy'
-  else if (focused === 'email') mood = 'watching'
+  else if (focused === 'email' || focused === 'name') mood = 'watching'
+
+  /** Swaps between "Sign in" and "Create account". What was typed stays; old errors go. */
+  function switchMode() {
+    setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
+    setTouched({ name: false, email: false, password: false })
+    setFailure(null)
+    if (status === 'invalid') setStatus('idle')
+  }
 
   /** Any edit clears the last failure, so the mascots cheer up again. */
   function startOver() {
@@ -86,13 +178,16 @@ export function LoginPage() {
     event.preventDefault()
     if (status === 'sending' || status === 'done') return
 
-    setTouched({ email: true, password: true })
+    setTouched({ name: true, email: true, password: true })
     setAttempts((n) => n + 1)
-    const firstInvalid = checkEmail(email)
-      ? emailInput
-      : checkPassword(password)
-        ? passwordInput
-        : null
+    const firstInvalid =
+      mode === 'sign-up' && checkName(name)
+        ? nameInput
+        : checkEmail(email)
+          ? emailInput
+          : checkPassword(password, mode)
+            ? passwordInput
+            : null
     if (firstInvalid) {
       setStatus('invalid')
       firstInvalid.current?.focus()
@@ -102,11 +197,16 @@ export function LoginPage() {
     setStatus('sending')
     setFailure(null)
     try {
-      await signIn({ email: email.trim(), password })
+      if (mode === 'sign-up') await signUp({ name: name.trim(), email: email.trim(), password })
+      else await signIn({ email: email.trim(), password })
       setStatus('done')
     } catch (cause) {
       setFailure(
-        cause instanceof ApiError ? cause.message : 'Could not sign you in. Please try again.',
+        cause instanceof ApiError
+          ? cause.message
+          : mode === 'sign-up'
+            ? 'Could not make your account. Please try again.'
+            : 'Could not sign you in. Please try again.',
       )
       setStatus('invalid')
     }
@@ -132,17 +232,77 @@ export function LoginPage() {
           aria-label="Vocab Notebook, home page"
           className="self-start rounded-full"
         >
-          <Wordmark className="text-xl" />
+          <Logo className="text-xl" />
         </Link>
 
         <main className="mx-auto my-auto w-full max-w-md py-10">
-          <p className="-rotate-2 font-hand text-2xl text-grape">good to see you</p>
+          <p className="-rotate-2 font-hand text-2xl text-grape">{wording.greeting}</p>
           <h1 className="mt-1 font-display text-[clamp(2.75rem,5vw,4rem)] leading-none font-[380] tracking-[-0.035em]">
-            Welcome back
+            {wording.heading}
           </h1>
-          <p className="mt-4 text-lg text-ink-soft">Sign in to open your notebook.</p>
+          <p className="mt-4 text-lg text-ink-soft">{wording.lead}</p>
 
-          <form noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-5">
+          <div className="mt-8">
+            <SocialButtons next={next} />
+            {/* The reason is in the address when the page loads, so it is part of the page
+                from the start and needs no empty live region waiting for it. */}
+            {socialFailure && (
+              <p role="alert" className={`${errorText} mt-3`}>
+                {socialFailure}
+              </p>
+            )}
+          </div>
+
+          {/* A line with words in the middle, between the two ways to sign in. */}
+          <p className="mt-6 flex items-center gap-4 text-sm text-ink-soft before:h-px before:flex-1 before:bg-ink/10 after:h-px after:flex-1 after:bg-ink/10">
+            or use your email
+          </p>
+
+          <form
+            noValidate
+            onSubmit={handleSubmit}
+            aria-label={wording.title}
+            className="mt-6 flex flex-col gap-5"
+          >
+            {mode === 'sign-up' && (
+              <div>
+                <label htmlFor="login-name" className="mb-1.5 block font-medium">
+                  Name
+                </label>
+                <input
+                  ref={nameInput}
+                  id="login-name"
+                  type="text"
+                  autoComplete="name"
+                  autoFocus
+                  placeholder="What should we call you?"
+                  value={name}
+                  aria-invalid={nameError !== null}
+                  aria-describedby={nameError ? 'login-name-error' : undefined}
+                  onChange={(event) => {
+                    setName(event.target.value)
+                    setGaze(typingPoint(event.target))
+                    startOver()
+                  }}
+                  onFocus={(event) => {
+                    setFocused('name')
+                    setGaze(typingPoint(event.target))
+                  }}
+                  onBlur={() => {
+                    setFocused(null)
+                    setGaze(null)
+                    if (name !== '') setTouched((fields) => ({ ...fields, name: true }))
+                  }}
+                  className={`${field} min-h-12`}
+                />
+                {nameError && (
+                  <p id="login-name-error" className={`${errorText} mt-1.5`}>
+                    {nameError}
+                  </p>
+                )}
+              </div>
+            )}
+
             <div>
               <label htmlFor="login-email" className="mb-1.5 block font-medium">
                 Email
@@ -153,7 +313,7 @@ export function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
-                autoFocus
+                autoFocus={mode === 'sign-in'}
                 placeholder="you@example.com"
                 value={email}
                 aria-invalid={emailError !== null}
@@ -191,7 +351,7 @@ export function LoginPage() {
                   ref={passwordInput}
                   id="login-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete={mode === 'sign-up' ? 'new-password' : 'current-password'}
                   value={password}
                   aria-invalid={passwordError !== null}
                   aria-describedby={passwordError ? 'login-password-error' : undefined}
@@ -234,10 +394,31 @@ export function LoginPage() {
 
             <div role="alert">{failure && <p className={errorText}>{failure}</p>}</div>
 
-            <button type="submit" disabled={busy} className={`${primaryButton} min-h-13 text-lg`}>
-              {status === 'sending' ? 'Signing in…' : status === 'done' ? 'Welcome!' : 'Sign in'}
+            <button
+              type="submit"
+              disabled={busy}
+              aria-busy={status === 'sending'}
+              className={`${primaryButton} min-h-13 text-lg`}
+            >
+              {status === 'sending'
+                ? wording.sending
+                : status === 'done'
+                  ? 'Welcome!'
+                  : wording.submit}
             </button>
           </form>
+
+          <p className="mt-6 text-center text-ink-soft">
+            {wording.switchQuestion}{' '}
+            <button
+              type="button"
+              onClick={switchMode}
+              disabled={busy}
+              className="rounded-md font-medium text-[#5546d6] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape disabled:opacity-60"
+            >
+              {wording.switchAction}
+            </button>
+          </p>
         </main>
 
         <p className="text-sm text-ink-soft">© 2026 Vocab Notebook</p>

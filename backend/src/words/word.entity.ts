@@ -1,10 +1,14 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn } from 'typeorm'
+import { Column, CreateDateColumn, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
+import { User } from '../auth/user.entity'
+import { Topic } from '../topics/topic.entity'
+import type { PartOfSpeech } from './word.rules'
 
 /**
  * One vocabulary entry the user has noted. A row of the `words` table.
  *
  * The API returns this object as it is, so the property names here are the JSON field names:
- * `{ id, term, meaning, example, tags, createdAt }`.
+ * `{ id, term, meaning, example, ipa, partOfSpeech, tags, topicId, createdAt }`.
+ * `userId` is left out of the JSON (see toJSON).
  *
  * The table itself is created by the migration in `database/migrations/`; keep the two in step.
  */
@@ -24,11 +28,45 @@ export class Word {
   @Column({ type: 'varchar', length: 500, nullable: true })
   example: string | null
 
+  /** How the term is said, in IPA (for example "/ˈæp.əl/"). Null when not given. */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  ipa: string | null
+
+  /** One of PARTS_OF_SPEECH in word.rules.ts. Null when not given. */
+  @Column({ name: 'part_of_speech', type: 'varchar', length: 20, nullable: true })
+  partOfSpeech: PartOfSpeech | null
+
   /** Lower-case, without the leading `#`. */
   @Column({ type: 'text', array: true, default: () => "'{}'" })
   tags: string[]
 
+  /**
+   * The id of the topic this word belongs to, or null when it has none.
+   * PostgreSQL sets it back to null when that topic is deleted (ON DELETE SET NULL).
+   */
+  @Index()
+  @ForeignKey(() => Topic, { onDelete: 'SET NULL' })
+  @Column({ name: 'topic_id', type: 'uuid', nullable: true })
+  topicId: string | null
+
+  /**
+   * The user whose word this is. Only they can see or change it (the library shows it to
+   * everyone when its topic is shared). Deleting the user deletes their words (ON DELETE
+   * CASCADE). Null only for words from before there were accounts, which nobody sees until
+   * the first user claims them (see AuthService).
+   */
+  @Index()
+  @ForeignKey(() => User, { onDelete: 'CASCADE' })
+  @Column({ name: 'user_id', type: 'uuid', nullable: true })
+  userId: string | null
+
   /** When the row was inserted; set by PostgreSQL. Sent to the client as an ISO 8601 string. */
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date
+
+  /** The JSON the API sends: every field but `userId`, which only the server needs. */
+  toJSON(): Omit<Word, 'userId' | 'toJSON'> {
+    const { userId: _userId, ...fields } = this
+    return fields
+  }
 }

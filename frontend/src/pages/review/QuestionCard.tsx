@@ -1,0 +1,445 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { NotePaper } from '../../components/NotePaper.tsx'
+import { SLOW_RATE } from '../../components/SpeakButton.tsx'
+import { field, primaryButton, quietButton } from '../../components/styles.ts'
+import { cancelSpeech, useSpeech } from '../../hooks/useSpeech.ts'
+import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
+import { BooCrowd } from './BooCrowd.tsx'
+import { isCorrect, type Kind, type Question, type Response } from './quiz.ts'
+
+/** The shadow and outline every sheet on this page has. */
+export const sheetFrame = 'shadow-[0_40px_80px_-50px_rgba(109,92,232,0.55)] ring-1 ring-ink/5'
+
+/** What each kind of question asks for, written in the corner of the card. */
+const TASKS: Record<Kind, string> = {
+  'choose-meaning': 'pick the meaning',
+  'type-term': 'type the word',
+  'true-false': 'true or false?',
+  'fill-blank': 'fill in the blank',
+  'choose-term': 'pick the word',
+  unscramble: 'unscramble the letters',
+  'listen-type': 'listen and type',
+}
+
+/**
+ * The text a question asks about, a term or a meaning: the same size in every kind of
+ * question, so the page does not jump between large and small from one card to the next.
+ */
+const promptStyle =
+  'font-display text-2xl leading-snug tracking-tight wrap-anywhere whitespace-pre-line md:text-3xl'
+
+/** Text colours for a right and a wrong answer, dark enough to read on every paper colour. */
+const rightText = 'text-[#1d7a50]'
+const wrongText = 'text-[#b3261e]'
+
+interface QuestionCardProps {
+  question: Question
+  /** The word's topic, when it has one. Sets the paper colour. */
+  topic?: Topic
+  /** Put the keyboard focus on the answer box when the card appears, if it has one. */
+  focusOnMount: boolean
+  /** True when no other question is waiting, so a right answer ends the review. */
+  lastCard: boolean
+  /** Called when the user leaves the card, with how the answer went. */
+  onNext: (outcome: Outcome) => void
+}
+
+/** How a question was answered. */
+export interface Outcome {
+  correct: boolean
+  /** Milliseconds from the card appearing to the answer. */
+  ms: number
+  /** When the answer was given (not when the user went on). */
+  answeredAt: Date
+}
+
+/**
+ * One question of the review: what is asked, the way to answer it (a box to type in, or
+ * answers to pick from) and, once answered, whether it was right, the word in full and the
+ * button that goes on.
+ *
+ * Give each card its own `key`, so a new card always starts unanswered.
+ */
+export function QuestionCard({
+  question,
+  topic,
+  focusOnMount,
+  lastCard,
+  onNext,
+}: QuestionCardProps) {
+  /** The answer given; null until there is one. */
+  const [given, setGiven] = useState<Response | null>(null)
+  const [shownAt] = useState(() => Date.now())
+  /** When the answer was given, in milliseconds since 1970. */
+  const [answeredAt, setAnsweredAt] = useState(0)
+  const { word } = question
+  const answered = given !== null
+  const correct = answered && isCorrect(question, given)
+  // A wrong answer is booed. Giving up ("I don't know", an empty answer) is not.
+  const booed = answered && !correct && given !== ''
+
+  function give(response: Response) {
+    if (answered) return
+    setGiven(response)
+    setAnsweredAt(Date.now())
+  }
+
+  return (
+    <>
+      {booed && <BooCrowd />}
+      <NotePaper
+        size="page"
+        tone={topic ? TOPIC_TONES[topic.color] : 'bg-white'}
+        className={`py-9 pr-5 sm:pr-8 md:py-12 md:pr-12 ${sheetFrame}`}
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="font-hand text-xl leading-none text-grape">{TASKS[question.kind]}</p>
+          {topic && (
+            <p className="text-sm text-ink/70">
+              <span className="sr-only">Topic: </span>
+              {topic.name}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-5">
+          <Prompt question={question} />
+        </div>
+
+        <div className="mt-8">
+          {question.kind === 'choose-meaning' || question.kind === 'choose-term' ? (
+            <ul
+              aria-label="Answers"
+              className={`grid gap-3.5 ${question.kind === 'choose-term' ? 'sm:grid-cols-2' : ''}`}
+            >
+              {question.options.map((option) => (
+                <li key={option.id}>
+                  <Choice
+                    isAnswer={option.id === word.id}
+                    picked={given === option.id}
+                    answered={answered}
+                    onPick={() => give(option.id)}
+                  >
+                    {question.kind === 'choose-meaning' ? option.meaning : option.term}
+                  </Choice>
+                </li>
+              ))}
+            </ul>
+          ) : question.kind === 'true-false' ? (
+            <div role="group" aria-label="Answers" className="grid max-w-sm grid-cols-2 gap-3.5">
+              {[true, false].map((value) => (
+                <Choice
+                  key={String(value)}
+                  isAnswer={value === (question.shown.id === word.id)}
+                  picked={given === value}
+                  answered={answered}
+                  onPick={() => give(value)}
+                  centred
+                >
+                  {value ? 'True' : 'False'}
+                </Choice>
+              ))}
+            </div>
+          ) : (
+            <TypedAnswer
+              focusOnMount={focusOnMount}
+              given={typeof given === 'string' ? given : null}
+              correct={correct}
+              placeholder={question.kind === 'listen-type' ? 'Type what you hear' : 'Type the word'}
+              onAnswer={give}
+            />
+          )}
+        </div>
+
+        {/* Always in the page, so screen readers announce the result when it appears. */}
+        <div aria-live="polite">
+          {answered && (
+            <div className="mt-8 motion-safe:animate-fade-up">
+              <p className={`font-medium ${correct ? rightText : wrongText}`}>
+                {correct ? 'Correct!' : given === '' ? 'Here is the answer' : 'Not quite'}
+              </p>
+              <div
+                role="group"
+                aria-label="The word"
+                className="mt-2 rounded-2xl bg-white/75 px-4 py-3 ring-1 ring-ink/10"
+              >
+                <p className="font-display text-xl tracking-tight wrap-anywhere">{word.term}</p>
+                <p className="mt-1 wrap-anywhere whitespace-pre-line">{word.meaning}</p>
+                {word.example && (
+                  <p className="mt-1.5 font-hand text-lg leading-tight wrap-anywhere whitespace-pre-line text-grape">
+                    {word.example}
+                  </p>
+                )}
+              </div>
+              {/* The answer controls are spent, so the focus moves here: Enter goes on. */}
+              <button
+                type="button"
+                autoFocus
+                onClick={() =>
+                  onNext({
+                    correct,
+                    ms: answeredAt - shownAt,
+                    answeredAt: new Date(answeredAt),
+                  })
+                }
+                className={`${primaryButton} mt-6 min-h-11`}
+              >
+                {lastCard && correct ? 'See the result' : 'Next'}
+              </button>
+            </div>
+          )}
+        </div>
+      </NotePaper>
+    </>
+  )
+}
+
+/**
+ * What the question shows: the term, a meaning, the example with a gap, mixed-up letters, or
+ * buttons that read the term aloud.
+ */
+function Prompt({ question }: { question: Question }) {
+  const { word } = question
+
+  switch (question.kind) {
+    case 'choose-meaning':
+      return <h2 className={promptStyle}>{word.term}</h2>
+
+    case 'true-false':
+      return (
+        <>
+          <h2 className={promptStyle}>{word.term}</h2>
+          <p className="mt-3 text-sm text-ink/70">means</p>
+          <p className="mt-0.5 text-lg leading-snug wrap-anywhere whitespace-pre-line md:text-xl">
+            {question.shown.meaning}
+          </p>
+        </>
+      )
+
+    case 'fill-blank':
+      return (
+        <>
+          <h2 className={promptStyle}>
+            {question.parts.map((part, index) => (
+              // The parts never change order, so their place is a safe key.
+              <span key={index}>
+                {index > 0 && (
+                  <span className="mx-1 inline-block w-20 border-b-2 border-current align-baseline">
+                    <span className="sr-only">blank</span>
+                  </span>
+                )}
+                {part}
+              </span>
+            ))}
+          </h2>
+          <p className="mt-4 wrap-anywhere whitespace-pre-line text-ink/80">
+            <span className="text-sm text-ink/70">Meaning: </span>
+            {word.meaning}
+          </p>
+        </>
+      )
+
+    case 'unscramble':
+      return (
+        <>
+          <h2 className={promptStyle}>{word.meaning}</h2>
+          <p className="sr-only">Letters: {[...question.letters].join(' ')}</p>
+          <div aria-hidden className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+            {question.letters.split(' ').map((token, tokenIndex) => (
+              <span key={tokenIndex} className="flex flex-wrap gap-1.5">
+                {[...token].map((letter, letterIndex) => (
+                  <span
+                    key={letterIndex}
+                    className="flex size-9 items-center justify-center rounded-xl bg-white text-lg font-medium shadow-[0_2px_0_rgba(50,44,82,0.12)] ring-1 ring-ink/10"
+                  >
+                    {letter}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </div>
+        </>
+      )
+
+    case 'listen-type':
+      return <ListenPrompt term={word.term} />
+
+    default:
+      return <h2 className={promptStyle}>{word.meaning}</h2>
+  }
+}
+
+/**
+ * The prompt of a `listen-type` question: the term is read aloud once when the card appears,
+ * and again on request, at normal speed or slowly. The term itself is never written here, not
+ * even in a label: the answer shows it once the question is answered. Leaving the card stops
+ * the reading.
+ */
+function ListenPrompt({ term }: { term: string }) {
+  const { speaking, speak } = useSpeech()
+  const [rate, setRate] = useState(1)
+
+  useEffect(() => {
+    speak(term)
+    return () => cancelSpeech()
+  }, [term, speak])
+
+  function play(nextRate: number) {
+    setRate(nextRate)
+    speak(term, { rate: nextRate })
+  }
+
+  const playingNormal = speaking && rate !== SLOW_RATE
+  const playingSlow = speaking && rate === SLOW_RATE
+  const ring = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape'
+
+  return (
+    <>
+      <h2 className={promptStyle}>What word do you hear?</h2>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => play(1)}
+          data-speaking={playingNormal || undefined}
+          className={`inline-flex min-h-16 items-center gap-3 rounded-full py-3 pr-6 pl-4 text-lg font-medium transition-[background-color,box-shadow,translate] duration-200 ease-soft hover:-translate-y-0.5 ${ring} ${playingNormal ? 'bg-grape text-white shadow-[0_12px_24px_-12px_rgba(109,92,232,0.7)]' : 'bg-white text-grape ring-1 ring-grape/30 hover:ring-grape/60'}`}
+        >
+          <ListenIcon playing={playingNormal} />
+          Play the word
+        </button>
+        <button
+          type="button"
+          onClick={() => play(SLOW_RATE)}
+          data-speaking={playingSlow || undefined}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium transition-[background-color,box-shadow] duration-200 ease-soft ${ring} ${playingSlow ? 'bg-lilac text-grape ring-1 ring-grape/25' : 'bg-white text-ink-soft ring-1 ring-ink/10 hover:text-grape hover:ring-grape/50'}`}
+        >
+          Play slowly
+        </button>
+      </div>
+    </>
+  )
+}
+
+/** A speaker with two sound waves, which pulse while the word is read. */
+function ListenIcon({ playing }: { playing: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 24 24"
+      className="size-8 fill-none stroke-current stroke-[1.75]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" className="fill-current/15" />
+      <g className={playing ? 'animate-pulse motion-reduce:animate-none' : undefined}>
+        <path d="M15.5 9.2a4 4 0 0 1 0 5.6" />
+        <path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8" />
+      </g>
+    </svg>
+  )
+}
+
+interface ChoiceProps {
+  children: string
+  /** True for the right answer. Shown only once the question is answered. */
+  isAnswer: boolean
+  /** True for the answer the user picked. */
+  picked: boolean
+  /** True once any answer has been picked: nothing can be picked after that. */
+  answered: boolean
+  onPick: () => void
+  /** Centre the text, for one-word answers such as True and False. */
+  centred?: boolean
+}
+
+/**
+ * One answer to pick. After the question is answered the right one turns green and a wrong
+ * pick turns red, each with a mark and a few words, so colour is not the only sign.
+ */
+function Choice({ children, isAnswer, picked, answered, onPick, centred = false }: ChoiceProps) {
+  const wrongPick = picked && !isAnswer
+  const look = !answered
+    ? 'bg-white ring-1 ring-ink/10 hover:-translate-y-0.5 hover:ring-grape/50'
+    : isAnswer
+      ? `bg-[#e3f6ea] ring-2 ring-[#1d7a50] ${rightText}`
+      : wrongPick
+        ? `bg-[#fde3e3] ring-2 ring-[#b3261e] ${wrongText}`
+        : 'bg-white/60 text-ink/60 ring-1 ring-ink/10'
+
+  return (
+    <button
+      type="button"
+      disabled={answered}
+      onClick={onPick}
+      className={`flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-3 transition-[translate,box-shadow,background-color] duration-200 ease-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape disabled:cursor-default ${centred ? 'justify-center font-medium' : 'text-left'} ${look}`}
+    >
+      <span className="min-w-0 wrap-anywhere whitespace-pre-line">{children}</span>
+      {answered && isAnswer && (
+        <>
+          <span aria-hidden className={centred ? '' : 'ml-auto'}>
+            ✓
+          </span>
+          <span className="sr-only"> (right answer)</span>
+        </>
+      )}
+      {wrongPick && (
+        <>
+          <span aria-hidden className={centred ? '' : 'ml-auto'}>
+            ✕
+          </span>
+          <span className="sr-only"> (your answer)</span>
+        </>
+      )}
+    </button>
+  )
+}
+
+interface TypedAnswerProps {
+  focusOnMount: boolean
+  /** What was sent as the answer: null before there is one, empty for "I don't know". */
+  given: string | null
+  correct: boolean
+  placeholder: string
+  onAnswer: (text: string) => void
+}
+
+/** The box the word is typed into, with "Check" and, for a word that will not come, "I don't know". */
+function TypedAnswer({ focusOnMount, given, correct, placeholder, onAnswer }: TypedAnswerProps) {
+  const [draft, setDraft] = useState('')
+  const answered = given !== null
+  const empty = draft.trim() === ''
+
+  function check(event: FormEvent) {
+    event.preventDefault()
+    if (!answered && !empty) onAnswer(draft)
+  }
+
+  return (
+    <form onSubmit={check} className="flex flex-wrap items-center gap-3">
+      <input
+        type="text"
+        aria-label="Your answer"
+        placeholder={placeholder}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        readOnly={answered}
+        aria-invalid={answered && !correct}
+        autoFocus={focusOnMount}
+        autoComplete="off"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        className={`${field} max-w-sm min-w-0 flex-1 basis-56 ${correct ? 'ring-2! ring-[#1d7a50]!' : ''}`}
+      />
+      {!answered && (
+        <>
+          <button type="submit" disabled={empty} className={`${primaryButton} min-h-11`}>
+            Check
+          </button>
+          <button type="button" onClick={() => onAnswer('')} className={`${quietButton} min-h-11`}>
+            I don’t know
+          </button>
+        </>
+      )}
+    </form>
+  )
+}

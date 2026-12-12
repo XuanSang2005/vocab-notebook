@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import { dangerButton, errorText, quietButton } from '../../components/styles.ts'
-import { paths } from '../../routes.ts'
 
 /**
  * Where the delete flow stands:
@@ -15,13 +14,15 @@ type Step = 'closed' | 'asking' | 'deleting'
 interface DeleteWordProps {
   /** The word to delete. */
   id: string
+  /** Where to go once it is deleted: the list the word was in. */
+  backTo: string
 }
 
 /**
  * The "Delete" button of the word page. It asks first, in the page: pressing it swaps the
- * button for a small confirmation. After a successful delete the user lands on the notebook.
+ * button for a small confirmation. After a successful delete the user lands on `backTo`.
  */
-export function DeleteWord({ id }: DeleteWordProps) {
+export function DeleteWord({ id, backTo }: DeleteWordProps) {
   const navigate = useNavigate()
   const [step, setStep] = useState<Step>('closed')
   const [error, setError] = useState<string | null>(null)
@@ -90,7 +91,7 @@ export function DeleteWord({ id }: DeleteWordProps) {
       }
     }
     // `replace` so the browser's Back button does not return to the deleted word.
-    if (onPage.current) navigate(paths.notebook, { replace: true })
+    if (onPage.current) navigate(backTo, { replace: true })
   }
 
   if (step === 'closed') {

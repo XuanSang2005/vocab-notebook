@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError } from './words.ts'
+import { ApiError } from './http.ts'
 
 /** The outcome of one load, remembered with the request it answers. */
 interface Result<T> {

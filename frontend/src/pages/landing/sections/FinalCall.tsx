@@ -1,7 +1,7 @@
 import { Reveal } from '../motion/Reveal.tsx'
 import { useScrollProgress } from '../motion/useScrollProgress.ts'
 import { StartButton } from '../StartButton.tsx'
-import { Wordmark } from '../../../components/Wordmark.tsx'
+import { Logo } from '../../../components/Logo.tsx'
 
 export function FinalCall() {
   const ref = useScrollProgress<HTMLElement>('passing')
@@ -56,7 +56,7 @@ export function FinalCall() {
       </div>
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-7 text-sm text-ink-soft">
-        <Wordmark className="text-lg" />
+        <Logo className="text-lg" />
         <p>© 2026 Vocab Notebook</p>
       </footer>
     </section>

@@ -1,293 +1,264 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation, useNavigate } from 'react-router'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, wordsApi } from '../../api/words.ts'
+import { ApiError } from '../../api/http.ts'
+import { topicsApi } from '../../api/topics.ts'
+import { wordsApi } from '../../api/words.ts'
+import type { Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { HomePage } from './HomePage.tsx'
 
-// Replace the API with a fake `list`, but keep the real `ApiError` class: `useLoad` checks
-// errors with `instanceof ApiError`.
 vi.mock('../../api/words.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../api/words.ts')>()
   return { ...original, wordsApi: { list: vi.fn() } }
 })
+vi.mock('../../api/topics.ts', () => ({
+  topicsApi: { list: vi.fn(), create: vi.fn(), update: vi.fn(), remove: vi.fn() },
+}))
+
+// The "Due today" panel has its own tests (DueToday.test.tsx): here it stays loading.
+vi.mock('../../api/reviews.ts', () => ({ reviewsApi: { summary: () => new Promise(() => {}) } }))
 
 const listWords = vi.mocked(wordsApi.list)
+const listTopics = vi.mocked(topicsApi.list)
+const createTopic = vi.mocked(topicsApi.create)
 
-/** Three words, newest first, the way the API returns them. */
-const WORDS: Word[] = [
-  {
-    id: 'w3',
-    term: 'layover',
-    meaning: 'A short stop between flights.',
-    example: 'A six-hour layover in Doha.',
-    tags: ['travel'],
-    createdAt: '2026-03-05T10:00:00.000Z',
-  },
-  {
-    id: 'w2',
-    term: 'Giddy',
-    meaning: 'Dizzy with happiness.',
-    example: null,
-    tags: ['feelings'],
-    createdAt: '2026-02-11T10:00:00.000Z',
-  },
-  {
-    id: 'w1',
-    term: 'wanderlust',
-    meaning: 'A strong urge to travel.',
-    example: 'My wanderlust never rests.',
-    tags: ['travel', 'feelings'],
-    createdAt: '2026-01-20T10:00:00.000Z',
-  },
+const topic = (id: string, name: string, color: Topic['color'], wordCount: number): Topic => ({
+  id,
+  name,
+  color,
+  description: null,
+  sharedBy: null,
+  publishedAt: null,
+  wordCount,
+  createdAt: '2026-01-01T10:00:00.000Z',
+})
+const word = (id: string, term: string, topicId: string | null): Word => ({
+  id,
+  term,
+  meaning: `What ${term} means.`,
+  example: null,
+  tags: [],
+  topicId,
+  createdAt: '2026-03-01T10:00:00.000Z',
+})
+
+const TRAVEL = topic('t1', 'Travel', 'sky', 2)
+const WORK = topic('t2', 'Work', 'mint', 1)
+/** Newest first, the way the API returns them. */
+const WORDS = [
+  word('w4', 'layover', 't1'),
+  word('w3', 'deadline', 't2'),
+  word('w2', 'wanderlust', 't1'),
+  word('w1', 'giddy', null),
 ]
 
-/**
- * Stands in for the browser around the page: shows the current query string, so tests can
- * check what the page wrote to the URL, and has a Back button.
- */
-function BrowserBar() {
-  const location = useLocation()
-  const navigate = useNavigate()
-  return (
-    <>
-      <span data-testid="query-string">{location.search}</span>
-      <button type="button" onClick={() => navigate(-1)}>
-        Back
-      </button>
-    </>
-  )
-}
-
-/** Renders the page at `path`. `earlierPath`, when given, is the page Back returns to. */
-function renderAt(path: string, earlierPath?: string) {
+function renderHome(path = '/app') {
   return render(
-    <MemoryRouter initialEntries={earlierPath ? [earlierPath, path] : [path]}>
+    <MemoryRouter initialEntries={[path]}>
       <HomePage />
-      <BrowserBar />
     </MemoryRouter>,
   )
 }
 
-/** The terms on screen, in the order the cards are drawn. */
-function shownTerms() {
-  return screen.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
-}
-
-/** Waits until the words are on screen. */
-async function waitForList() {
-  await screen.findByRole('heading', { level: 2, name: 'layover' })
-}
+const card = (name: RegExp) => screen.getByRole('link', { name })
 
 beforeEach(() => {
-  listWords.mockReset()
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
   listWords.mockResolvedValue(WORDS)
+  listTopics.mockResolvedValue([TRAVEL, WORK])
 })
 
 describe('HomePage', () => {
-  it('shows a loading state, then the words with their count', async () => {
-    renderAt('/app')
+  it('shows each topic as a card with its size and newest words', async () => {
+    renderHome()
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your words…')
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading your notebook…')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Travel' })).toBeInTheDocument()
 
-    await waitForList()
-    expect(screen.getByRole('heading', { level: 1, name: 'Your words' })).toBeInTheDocument()
-    expect(screen.getByText('3 words so far')).toBeInTheDocument()
-    expect(shownTerms()).toEqual(['layover', 'Giddy', 'wanderlust'])
-    expect(screen.getByRole('status')).toHaveTextContent('3 words, newest first')
+    expect(screen.getByRole('status')).toHaveTextContent('2 topics · 4 words')
+    expect(card(/^Travel/)).toHaveAttribute('href', '/app/topics/t1')
+    expect(card(/^Travel/)).toHaveTextContent('2 words')
+    expect(card(/^Travel/)).toHaveTextContent('layover · wanderlust')
+    expect(card(/^Work/)).toHaveAttribute('href', '/app/topics/t2')
+    expect(card(/^Work/)).toHaveTextContent('1 word')
   })
 
-  it('draws each word as one link to its page, with its details', async () => {
-    renderAt('/app')
-    await waitForList()
+  it('gathers the words without a topic on an "Unsorted" card', async () => {
+    renderHome()
+    await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    const links = screen.getAllByRole('link')
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/app/words/w3',
-      '/app/words/w2',
-      '/app/words/w1',
-    ])
-
-    const card = within(screen.getByRole('link', { name: /wanderlust/ }))
-    expect(card.getByText('A strong urge to travel.')).toBeInTheDocument()
-    expect(card.getByText('My wanderlust never rests.')).toBeInTheDocument()
-    expect(card.getByText('#travel')).toBeInTheDocument()
-    expect(card.getByText('#feelings')).toBeInTheDocument()
-    expect(card.getByText('20 Jan 2026')).toBeInTheDocument()
+    expect(card(/^Unsorted/)).toHaveAttribute('href', '/app/topics/unsorted')
+    expect(card(/^Unsorted/)).toHaveTextContent('giddy')
   })
 
-  it('invites the first word when the notebook is empty', async () => {
+  it('has no "Unsorted" card when every word has a topic', async () => {
+    listWords.mockResolvedValue(WORDS.filter((w) => w.topicId !== null))
+    renderHome()
+    await screen.findByRole('heading', { level: 2, name: 'Travel' })
+
+    expect(screen.queryByRole('link', { name: /^Unsorted/ })).not.toBeInTheDocument()
+  })
+
+  it('invites the first topic when the notebook is empty', async () => {
+    const user = userEvent.setup()
     listWords.mockResolvedValue([])
-    renderAt('/app')
+    listTopics.mockResolvedValue([])
+    renderHome()
 
-    expect(await screen.findByRole('heading', { name: 'No words yet' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Add your first word' })).toHaveAttribute(
-      'href',
-      '/app/new',
-    )
-    // Nothing to search or filter yet.
+    await user.click(await screen.findByRole('button', { name: 'Create your first topic' }))
+
+    expect(screen.getByRole('dialog', { name: 'New topic' })).toBeInTheDocument()
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
-  it('shows the error, and loads the words after "Try again"', async () => {
+  it('searches every topic at once and says which topic each word is in', async () => {
     const user = userEvent.setup()
-    listWords.mockRejectedValueOnce(new ApiError(0, 'Cannot reach the server.'))
-    renderAt('/app')
+    renderHome()
+    await screen.findByRole('heading', { level: 2, name: 'Travel' })
+
+    await user.type(screen.getByRole('searchbox'), 'd')
+
+    expect(screen.getByRole('status')).toHaveTextContent('3 words match “d”')
+    // Each row's link is its term; the topic is written in the row above it.
+    const row = (name: RegExp) => card(name).closest('li')
+    expect(row(/deadline/)).toHaveTextContent('Work')
+    expect(row(/wanderlust/)).toHaveTextContent('Travel')
+    expect(row(/giddy/)).toHaveTextContent('Unsorted')
+    expect(screen.queryByRole('link', { name: /layover/ })).not.toBeInTheDocument()
+
+    await user.clear(screen.getByRole('searchbox'))
+    await user.type(screen.getByRole('searchbox'), 'zzz')
+    expect(screen.getByRole('heading', { name: 'No words match' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Show all topics' }))
+    expect(card(/^Travel/)).toBeInTheDocument()
+  })
+
+  it('shows the error and loads again after "Try again"', async () => {
+    const user = userEvent.setup()
+    listTopics.mockRejectedValueOnce(new ApiError(0, 'Cannot reach the server.'))
+    renderHome()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Cannot reach the server.')
-    expect(shownTerms()).not.toContain('layover')
-
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-    await waitForList()
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(listWords).toHaveBeenCalledTimes(2)
+    expect(await screen.findByRole('heading', { level: 2, name: 'Travel' })).toBeInTheDocument()
   })
 
-  it('narrows the list as you type, over term, meaning and example, ignoring case', async () => {
-    const user = userEvent.setup()
-    renderAt('/app')
-    await waitForList()
-    const search = screen.getByRole('searchbox', { name: 'Search your words' })
+  describe('creating a topic', () => {
+    const dialog = () => screen.getByRole('dialog', { name: 'New topic' })
 
-    await user.type(search, 'GIDDY') // a term, in another case
-    expect(shownTerms()).toEqual(['Giddy'])
-    expect(screen.getByRole('status')).toHaveTextContent('1 of 3 words')
-    expect(screen.getByTestId('query-string')).toHaveTextContent('?q=GIDDY')
+    it('creates it with a name and a colour, then shows it on the shelf', async () => {
+      const user = userEvent.setup()
+      const food = topic('t3', 'Food', 'butter', 0)
+      createTopic.mockResolvedValue(food)
+      listTopics.mockResolvedValueOnce([TRAVEL, WORK]).mockResolvedValue([food, TRAVEL, WORK])
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    await user.clear(search)
-    await user.type(search, 'urge to') // part of a meaning
-    expect(shownTerms()).toEqual(['wanderlust'])
+      await user.click(screen.getByRole('button', { name: 'New topic' }))
+      expect(within(dialog()).getByLabelText('Name')).toHaveFocus()
+      await user.type(within(dialog()).getByLabelText('Name'), '  Food ')
+      await user.click(within(dialog()).getByRole('radio', { name: 'butter' }))
+      await user.click(within(dialog()).getByRole('button', { name: 'Create topic' }))
 
-    await user.clear(search)
-    await user.type(search, 'doha') // part of an example
-    expect(shownTerms()).toEqual(['layover'])
+      expect(createTopic).toHaveBeenCalledWith({ name: 'Food', color: 'butter' })
+      expect(await screen.findByRole('heading', { level: 2, name: 'Food' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
 
-    await user.click(screen.getByRole('button', { name: 'Clear search' }))
-    expect(search).toHaveValue('')
-    expect(search).toHaveFocus()
-    expect(shownTerms()).toHaveLength(3)
-    expect(screen.getByTestId('query-string')).toBeEmptyDOMElement()
+    it('asks for a name before saving', async () => {
+      const user = userEvent.setup()
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
+
+      await user.click(screen.getByRole('button', { name: 'New topic' }))
+      await user.click(within(dialog()).getByRole('button', { name: 'Create topic' }))
+
+      expect(within(dialog()).getByLabelText('Name')).toHaveAccessibleDescription(
+        'Give the topic a name.',
+      )
+      expect(createTopic).not.toHaveBeenCalled()
+    })
+
+    it('shows why the server refused, such as a name already in use', async () => {
+      const user = userEvent.setup()
+      createTopic.mockRejectedValue(new ApiError(409, 'You already have a topic called “Travel”.'))
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
+
+      await user.click(screen.getByRole('button', { name: 'New topic' }))
+      await user.type(within(dialog()).getByLabelText('Name'), 'travel')
+      await user.click(within(dialog()).getByRole('button', { name: 'Create topic' }))
+
+      expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
+        'You already have a topic called “Travel”.',
+      )
+      expect(within(dialog()).getByLabelText('Name')).toHaveValue('travel')
+    })
   })
 
-  it('filters by one tag at a time', async () => {
-    const user = userEvent.setup()
-    renderAt('/app')
-    await waitForList()
+  it('adds words from inside a topic, not from the shelf', async () => {
+    renderHome()
+    await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    // One chip per tag in the notebook, each with its number of words.
-    const all = screen.getByRole('button', { name: 'All 3 words' })
-    const travel = screen.getByRole('button', { name: '#travel 2 words' })
-    const feelings = screen.getByRole('button', { name: '#feelings 2 words' })
-    expect(all).toHaveAttribute('aria-pressed', 'true')
-
-    await user.click(travel)
-    expect(shownTerms()).toEqual(['layover', 'wanderlust'])
-    expect(travel).toHaveAttribute('aria-pressed', 'true')
-    expect(all).toHaveAttribute('aria-pressed', 'false')
-    expect(screen.getByTestId('query-string')).toHaveTextContent('?tag=travel')
-
-    await user.click(feelings)
-    expect(shownTerms()).toEqual(['Giddy', 'wanderlust'])
-    expect(travel).toHaveAttribute('aria-pressed', 'false')
-
-    await user.click(all)
-    expect(shownTerms()).toHaveLength(3)
-    expect(screen.getByTestId('query-string')).toBeEmptyDOMElement()
+    expect(screen.queryByRole('button', { name: 'New word' })).not.toBeInTheDocument()
+    // One way to make a topic: the tile that ends the shelf.
+    expect(screen.getAllByRole('button', { name: 'New topic' })).toHaveLength(1)
   })
 
-  it('combines search and tag, and offers "Clear filters" when nothing matches', async () => {
-    const user = userEvent.setup()
-    renderAt('/app')
-    await waitForList()
-    const search = screen.getByRole('searchbox')
+  describe('the practice column', () => {
+    const practice = () => within(screen.getByRole('complementary', { name: 'Practice' }))
 
-    await user.click(screen.getByRole('button', { name: /#travel/ }))
-    await user.type(search, 'urge')
-    expect(shownTerms()).toEqual(['wanderlust'])
+    it('quizzes one word at a time and shows its meaning on request', async () => {
+      const user = userEvent.setup()
+      // The card picks its word at random; pin the choice to the first word in the list.
+      vi.spyOn(Math, 'random').mockReturnValue(0)
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    // "Giddy" exists, but not under #travel.
-    await user.clear(search)
-    await user.type(search, 'giddy')
-    expect(screen.getByRole('heading', { name: 'No words match' })).toBeInTheDocument()
-    expect(screen.getByText('Nothing matches “giddy” in #travel.')).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('0 of 3 words')
+      expect(practice().getByRole('heading', { name: 'do you remember?' })).toBeInTheDocument()
+      const recall = within(practice().getByRole('region', { name: 'do you remember?' }))
+      expect(recall.getByText('layover')).toBeInTheDocument()
+      expect(recall.queryByText('What layover means.')).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
-    expect(shownTerms()).toHaveLength(3)
-    expect(search).toHaveValue('')
-    expect(search).toHaveFocus() // the button is gone, so the focus moves to the search box
-    expect(screen.getByRole('button', { name: /^All/ })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('query-string')).toBeEmptyDOMElement()
-  })
+      await user.click(recall.getByRole('button', { name: 'Show meaning' }))
+      expect(recall.getByText('What layover means.')).toBeInTheDocument()
 
-  it('sorts A–Z on request and newest first by default', async () => {
-    const user = userEvent.setup()
-    renderAt('/app')
-    await waitForList()
-    const newest = screen.getByRole('button', { name: 'Newest' })
-    const alphabetical = screen.getByRole('button', { name: 'A–Z' })
-    expect(newest).toHaveAttribute('aria-pressed', 'true')
+      // Another word hides the meaning again and never repeats the same word.
+      await user.click(recall.getByRole('button', { name: 'Another word' }))
+      expect(recall.queryByText('layover')).not.toBeInTheDocument()
+      expect(recall.getByRole('button', { name: 'Show meaning' })).toBeInTheDocument()
+    })
 
-    await user.click(alphabetical)
-    // Capital "Giddy" sorts among the lower-case terms, not before them.
-    expect(shownTerms()).toEqual(['Giddy', 'layover', 'wanderlust'])
-    expect(alphabetical).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByTestId('query-string')).toHaveTextContent('?sort=az')
+    it('lists the newest words with their topic, each a link to the word', async () => {
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    await user.click(newest)
-    expect(shownTerms()).toEqual(['layover', 'Giddy', 'wanderlust'])
-    expect(screen.getByTestId('query-string')).toBeEmptyDOMElement()
-  })
+      const recent = within(practice().getByRole('region', { name: 'Recently added' }))
+      const links = recent.getAllByRole('link')
+      expect(links.map((link) => link.getAttribute('href'))).toEqual([
+        '/app/words/w4',
+        '/app/words/w3',
+        '/app/words/w2',
+        '/app/words/w1',
+      ])
+      expect(links[0]).toHaveTextContent('layover')
+      expect(links[0]).toHaveTextContent('Travel')
+      expect(links[3]).toHaveTextContent('Unsorted')
+    })
 
-  it('applies the filters found in the URL', async () => {
-    renderAt('/app?tag=feelings&sort=az&q=dizzy')
-    await screen.findByRole('heading', { level: 2, name: 'Giddy' })
+    it('makes way for search results', async () => {
+      const user = userEvent.setup()
+      renderHome()
+      await screen.findByRole('heading', { level: 2, name: 'Travel' })
 
-    expect(shownTerms()).toEqual(['Giddy'])
-    expect(screen.getByRole('searchbox')).toHaveValue('dizzy')
-    expect(screen.getByRole('button', { name: /#feelings/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByRole('button', { name: 'A–Z' })).toHaveAttribute('aria-pressed', 'true')
-  })
+      await user.type(screen.getByRole('searchbox'), 'lay')
 
-  it('does not add a history entry per keystroke, and follows the URL on Back', async () => {
-    const user = userEvent.setup()
-    renderAt('/app', '/app?tag=travel')
-    await waitForList()
-    const search = screen.getByRole('searchbox')
-
-    await user.type(search, 'giddy')
-    expect(shownTerms()).toEqual(['Giddy'])
-
-    // One step back leaves the whole search behind, not just its last letter.
-    await user.click(screen.getByRole('button', { name: 'Back' }))
-    expect(screen.getByTestId('query-string')).toHaveTextContent('?tag=travel')
-    expect(search).toHaveValue('')
-    expect(shownTerms()).toEqual(['layover', 'wanderlust'])
-  })
-
-  it('opens a tag link such as /app?tag=travel already filtered', async () => {
-    renderAt('/app?tag=travel')
-    await waitForList()
-
-    expect(shownTerms()).toEqual(['layover', 'wanderlust'])
-    expect(screen.getByRole('button', { name: /#travel/ })).toHaveAttribute('aria-pressed', 'true')
-  })
-
-  it('keeps a chip for a tag from the URL that no word has any more', async () => {
-    renderAt('/app?tag=cooking')
-
-    expect(await screen.findByText('No words are tagged #cooking.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '#cooking 0 words' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    })
   })
 })

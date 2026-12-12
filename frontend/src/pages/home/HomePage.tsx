@@ -1,109 +1,213 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
+import { useWordSaved } from '../../components/newWord.ts'
+import { NotePaper } from '../../components/NotePaper.tsx'
+import { primaryButton, quietButton } from '../../components/styles.ts'
+import { TopicDialog } from '../../components/TopicDialog.tsx'
+import { countLabel, filterWords } from '../../components/word-list/filters.ts'
+import { FailedState, LoadingState } from '../../components/word-list/States.tsx'
+import { SearchBox } from '../../components/word-list/Toolbar.tsx'
+import { useFilters } from '../../components/word-list/useFilters.ts'
+import { WordRow, WordRows } from '../../components/word-list/WordRow.tsx'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
-import {
-  countLabel,
-  countTags,
-  filterWords,
-  isFiltering,
-  sortWords,
-  type Filters,
-} from './filters.ts'
-import { EmptyNotebook, FailedState, LoadingState, NoMatches } from './States.tsx'
-import { Toolbar } from './Toolbar.tsx'
-import { useFilters } from './useFilters.ts'
-import { WordCard, WordGrid } from './WordCard.tsx'
+import { paths } from '../../routes.ts'
+import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
+import type { Word } from '../../types/word.ts'
+import { SideRail } from './SideRail.tsx'
+import { TopicCard } from './TopicCard.tsx'
 
-/** The line under the toolbar, for example "3 of 12 words, newest first". */
-function describeResults(shown: number, total: number, filters: Filters): string {
-  const order = filters.sort === 'az' ? 'A to Z' : 'newest first'
-  const amount = isFiltering(filters) ? `${shown} of ${countLabel(total)}` : countLabel(total)
-  return `${amount}, ${order}`
+/** How many of a topic's newest terms are shown on its card. */
+const PREVIEW_SIZE = 4
+
+/** "1 topic", "3 topics". */
+const topicsLabel = (count: number) => (count === 1 ? '1 topic' : `${count} topics`)
+
+/** The newest terms among `words` (which come newest first) that pass `belongs`. */
+function newestTerms(words: Word[], belongs: (word: Word) => boolean): string[] {
+  return words
+    .filter(belongs)
+    .slice(0, PREVIEW_SIZE)
+    .map((word) => word.term)
 }
 
 /**
- * The notebook, shown at /app: every word the user has noted, as cards that can be searched,
- * filtered by tag and sorted. The search, tag and sort order live in the URL (see `useFilters`).
+ * The notebook's front page, at /app: the user's topics as a shelf of coloured cards, each
+ * leading to the words inside it. The search box on top looks through every topic at once.
  */
 export function HomePage() {
-  usePageTitle('Your words')
-  const { data: words, error, reload } = useLoad('words', () => wordsApi.list())
-  const { filters, setQuery, setTag, setSort, clearFilters } = useFilters()
+  usePageTitle('Your topics')
+  const wordsLoad = useLoad('words', () => wordsApi.list())
+  const topicsLoad = useLoad('topics', () => topicsApi.list())
+  const { filters, setQuery } = useFilters()
   const searchInput = useRef<HTMLInputElement>(null)
+  /** True while the "New topic" pop-up is open. Words are added from inside a topic. */
+  const [addingTopic, setAddingTopic] = useState(false)
 
-  const hasWords = words !== undefined && words.length > 0
-  const shownWords = hasWords ? sortWords(filterWords(words, filters), filters.sort) : []
-
-  function clearFiltersAndFocusSearch() {
-    clearFilters()
-    // The "Clear filters" button disappears with the message, so give the focus a new home.
-    searchInput.current?.focus()
+  const words = wordsLoad.data
+  const topics = topicsLoad.data
+  const error = wordsLoad.error ?? topicsLoad.error
+  const reload = () => {
+    wordsLoad.reload()
+    topicsLoad.reload()
   }
+  // A word saved from the top bar's pop-up changes the topic cards, the search and the rail.
+  useWordSaved(reload)
 
-  // Exactly one of these is drawn below the heading. `status` says the same thing in a few
-  // words; screen readers announce it whenever it changes.
+  // Exactly one of these is drawn under the search box; `status` says the same in a few words.
   let content: ReactNode
-  let status: string
+  let status = ''
+  const ready = words !== undefined && topics !== undefined
+  const query = filters.query.trim()
+
   if (error) {
     content = <FailedState message={error.message} onRetry={reload} />
-    status = '' // The failure message announces itself (role="alert").
-  } else if (words === undefined) {
+  } else if (!ready) {
     content = <LoadingState />
-    status = 'Loading your words…'
-  } else if (words.length === 0) {
-    content = <EmptyNotebook />
+    status = 'Loading your notebook…'
+  } else if (topics.length === 0 && words.length === 0) {
+    content = <EmptyShelf onNewTopic={() => setAddingTopic(true)} />
     status = 'Your notebook is empty.'
-  } else {
-    status = describeResults(shownWords.length, words.length, filters)
+  } else if (query !== '') {
+    const matches = filterWords(words, { ...filters, tag: null })
+    const topicsById = new Map(topics.map((topic) => [topic.id, topic]))
+    status = `${countLabel(matches.length)} ${matches.length === 1 ? 'matches' : 'match'} “${query}”`
     content =
-      shownWords.length === 0 ? (
-        <NoMatches filters={filters} onClear={clearFiltersAndFocusSearch} />
+      matches.length === 0 ? (
+        <section className="rounded-3xl border border-dashed border-ink/20 px-6 py-12 text-center">
+          <h2 className="font-display text-2xl tracking-tight">No words match</h2>
+          <p className="mt-2 text-ink-soft">Nothing in any topic matches “{query}”.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery('')
+              searchInput.current?.focus()
+            }}
+            className={`${quietButton} mt-6 min-h-11`}
+          >
+            Show all topics
+          </button>
+        </section>
       ) : (
-        <WordGrid>
-          {shownWords.map((word) => (
-            <li key={word.id}>
-              <WordCard word={word} />
-            </li>
-          ))}
-        </WordGrid>
+        <WordRows>
+          {matches.map((word) => {
+            const topic = word.topicId ? topicsById.get(word.topicId) : undefined
+            return (
+              <WordRow
+                key={word.id}
+                word={word}
+                topicName={topic ? topic.name : 'Unsorted'}
+                tone={topic ? TOPIC_TONES[topic.color] : 'bg-white'}
+              />
+            )
+          })}
+        </WordRows>
       )
+  } else {
+    const unsorted = words.filter((word) => word.topicId === null)
+    status = `${topicsLabel(topics.length)} · ${countLabel(words.length)}`
+    content = (
+      <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        {topics.map((topic: Topic) => (
+          <li key={topic.id}>
+            <TopicCard
+              to={paths.topic(topic.id)}
+              name={topic.name}
+              tone={TOPIC_TONES[topic.color]}
+              wordCount={topic.wordCount}
+              preview={newestTerms(words, (word) => word.topicId === topic.id)}
+            />
+          </li>
+        ))}
+
+        {/* Words that have not been put in a topic get a card of their own. */}
+        {unsorted.length > 0 && (
+          <li>
+            <TopicCard
+              to={paths.unsorted}
+              name="Unsorted"
+              tone="bg-white"
+              wordCount={unsorted.length}
+              preview={newestTerms(unsorted, () => true)}
+            />
+          </li>
+        )}
+
+        <li>
+          <button
+            type="button"
+            onClick={() => setAddingTopic(true)}
+            className="flex h-full min-h-44 w-full flex-col items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-ink/15 text-ink-soft transition-colors duration-200 hover:border-grape/50 hover:text-grape focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+          >
+            <span aria-hidden className="text-3xl leading-none font-light">
+              +
+            </span>
+            <span className="font-medium">New topic</span>
+          </button>
+        </li>
+      </ul>
+    )
   }
+
+  const hasContent = ready && !error && (topics.length > 0 || words.length > 0)
+  // The practice column sits beside the shelf. Search results take the full width instead.
+  const showRail = hasContent && query === ''
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h1 className="font-display text-4xl tracking-tight sm:text-5xl">Your words</h1>
-        {hasWords && (
-          <p className="font-hand text-2xl text-grape sm:text-3xl">
-            {countLabel(words.length)} so far
-          </p>
-        )}
-      </header>
+      {/* The top bar already says where we are, so the page opens with the search box.
+          The heading stays for screen readers and for heading navigation. */}
+      <h1 className="sr-only">Your topics</h1>
 
-      {hasWords && (
-        <Toolbar
-          filters={filters}
-          tagCounts={countTags(words, filters.tag)}
-          totalWords={words.length}
-          onQueryChange={setQuery}
-          onTagChange={setTag}
-          onSortChange={setSort}
-          searchInputRef={searchInput}
+      {hasContent && (
+        <SearchBox
+          query={filters.query}
+          onChange={setQuery}
+          inputRef={searchInput}
+          placeholder="Search all your words"
+          className="mx-auto max-w-2xl"
         />
       )}
 
-      {/* Always in the page (a live region must exist before its text changes), but only
-          worth showing to sighted users once there is a list to describe. */}
-      <p
-        role="status"
-        aria-live="polite"
-        className={hasWords ? '-mb-2 text-sm text-ink-soft' : 'sr-only'}
-      >
-        {status}
-      </p>
+      <div className={showRail ? 'grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
+        <div className="flex min-w-0 flex-col gap-6">
+          <p
+            role="status"
+            aria-live="polite"
+            className={hasContent ? '-mb-2 text-sm text-ink-soft' : 'sr-only'}
+          >
+            {status}
+          </p>
 
-      {content}
+          {content}
+        </div>
+
+        {showRail && <SideRail words={words} topics={topics} />}
+      </div>
+
+      <TopicDialog open={addingTopic} onClose={() => setAddingTopic(false)} onSaved={reload} />
     </div>
+  )
+}
+
+/** Shown when there is nothing at all yet: an invitation to make the first topic. */
+function EmptyShelf({ onNewTopic }: { onNewTopic: () => void }) {
+  return (
+    <NotePaper
+      size="page"
+      tone="bg-butter"
+      className="mx-auto w-full max-w-2xl py-10 pr-6 shadow-[0_24px_44px_-28px_rgba(109,92,232,0.5)] sm:py-14 sm:pr-12"
+    >
+      <p className="origin-left -rotate-2 font-hand text-3xl text-grape">page one</p>
+      <h2 className="mt-2 font-display text-3xl tracking-tight sm:text-4xl">Start with a topic</h2>
+      <p className="mt-3 max-w-md text-ink/80">
+        Words stick better in groups. Make a topic such as Travel or Food, then fill it with the
+        words you meet.
+      </p>
+      <button type="button" onClick={onNewTopic} className={`${primaryButton} mt-6 min-h-11`}>
+        Create your first topic
+      </button>
+    </NotePaper>
   )
 }

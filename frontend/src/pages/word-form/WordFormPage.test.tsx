@@ -1,11 +1,17 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { topicsApi } from '../../api/topics.ts'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import { paths } from '../../routes.ts'
+import type { Topic } from '../../types/topic.ts'
 import { WORD_LIMITS, type Word } from '../../types/word.ts'
+import { WordForm } from '../../components/word-form/WordForm.tsx'
 import { WordFormPage } from './WordFormPage.tsx'
+
+/** A test-only address that shows the bare form, the way the "New word" pop-up uses it. */
+const COMPOSE = '/compose'
 
 // The real `ApiError` is kept; only the calls to the server are replaced.
 vi.mock('../../api/words.ts', async (importOriginal) => {
@@ -22,7 +28,21 @@ vi.mock('../../api/words.ts', async (importOriginal) => {
   }
 })
 
+// The edit page asks for the topics too; these tests have none.
+vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn(async () => []) } }))
+
 const api = vi.mocked(wordsApi)
+
+const TRAVEL: Topic = {
+  id: 't-1',
+  name: 'Travel',
+  color: 'sky',
+  description: null,
+  sharedBy: null,
+  publishedAt: null,
+  wordCount: 3,
+  createdAt: '2026-11-01T09:00:00.000Z',
+}
 
 const petrichor: Word = {
   id: 'w-7',
@@ -30,6 +50,7 @@ const petrichor: Word = {
   meaning: 'The smell of rain on dry earth.',
   example: 'The whole street smelled of petrichor.',
   tags: ['nature', 'weather'],
+  topicId: null,
   createdAt: '2026-12-01T09:00:00.000Z',
 }
 
@@ -42,7 +63,7 @@ function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path={paths.newWord} element={<WordFormPage />} />
+        <Route path={COMPOSE} element={<WordForm />} />
         <Route path={paths.editWord(':id')} element={<WordFormPage />} />
         <Route path="*" element={<p>Another page</p>} />
       </Routes>
@@ -56,7 +77,6 @@ const meaningInput = () => screen.getByLabelText(/meaning/i)
 const exampleInput = () => screen.getByLabelText(/example/i)
 const tagInput = () => screen.getByRole('textbox', { name: /tags/i })
 const saveButton = () => screen.getByRole('button', { name: /^sav/i })
-const preview = () => within(screen.getByTestId('word-preview'))
 
 /** A promise the test finishes by hand, to look at the page while a save is in flight. */
 function pending<T>() {
@@ -74,17 +94,17 @@ beforeEach(() => {
 })
 
 describe('WordFormPage, adding', () => {
-  it('says it is a new word and starts in the term field', () => {
-    renderAt(paths.newWord)
+  it('is named as a new word and starts in the term field', () => {
+    renderAt(COMPOSE)
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('New word')
+    expect(screen.getByRole('form', { name: 'New word' })).toBeInTheDocument()
     expect(termInput()).toHaveFocus()
     expect(api.get).not.toHaveBeenCalled()
   })
 
   it('shows required-field errors on save and focuses the first invalid field', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.click(saveButton())
 
@@ -99,7 +119,7 @@ describe('WordFormPage, adding', () => {
 
   it('focuses the meaning when it is the first invalid field', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.click(saveButton())
@@ -111,7 +131,7 @@ describe('WordFormPage, adding', () => {
 
   it('treats a field with only spaces as empty', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), '   ')
     await user.type(meaningInput(), 'A meaning.')
@@ -124,7 +144,7 @@ describe('WordFormPage, adding', () => {
 
   it('shows a field error only after the user leaves the field', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     expect(termInput()).not.toHaveAttribute('aria-invalid')
     await user.tab()
@@ -138,7 +158,7 @@ describe('WordFormPage, adding', () => {
 
   it('shows a quiet counter near the limit and an error past it', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'short')
     expect(termInput()).not.toHaveAccessibleDescription()
@@ -158,7 +178,7 @@ describe('WordFormPage, adding', () => {
   it('sends the trimmed, normalised input and goes to the new word', async () => {
     const user = userEvent.setup()
     api.create.mockResolvedValue({ ...petrichor, id: 'w-42' })
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), '  petrichor ')
     await user.type(meaningInput(), ' The smell of rain on dry earth.  ')
@@ -171,6 +191,7 @@ describe('WordFormPage, adding', () => {
       meaning: 'The smell of rain on dry earth.',
       example: null,
       tags: ['nature', 'rainy-days'],
+      topicId: null,
     })
     expect(await screen.findByText('Another page')).toBeInTheDocument()
     expect(screen.getByTestId('path')).toHaveTextContent(paths.word('w-42'))
@@ -179,7 +200,7 @@ describe('WordFormPage, adding', () => {
   it('saves a tag that is still in the tag input when Save is pressed', async () => {
     const user = userEvent.setup()
     api.create.mockResolvedValue({ ...petrichor, id: 'w-42' })
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
@@ -192,12 +213,13 @@ describe('WordFormPage, adding', () => {
       meaning: 'The smell of rain.',
       example: 'It smelled of petrichor.',
       tags: ['weather'],
+      topicId: null,
     })
   })
 
   it('does not save while the tag input holds a tag that is not allowed', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
@@ -212,7 +234,7 @@ describe('WordFormPage, adding', () => {
 
   it('does not save when Enter is pressed in the tag input', async () => {
     const user = userEvent.setup()
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
@@ -226,7 +248,7 @@ describe('WordFormPage, adding', () => {
     const user = userEvent.setup()
     const save = pending<Word>()
     api.create.mockReturnValue(save.promise)
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
@@ -248,7 +270,7 @@ describe('WordFormPage, adding', () => {
     const user = userEvent.setup()
     api.create.mockRejectedValueOnce(new ApiError(500, 'The notebook is resting.'))
     api.create.mockResolvedValueOnce({ ...petrichor, id: 'w-42' })
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
@@ -261,7 +283,7 @@ describe('WordFormPage, adding', () => {
     expect(meaningInput()).toHaveValue('The smell of rain.')
     expect(exampleInput()).toHaveValue('It smelled of petrichor.')
     expect(screen.getByRole('button', { name: 'Remove tag nature' })).toBeInTheDocument()
-    expect(screen.getByTestId('path')).toHaveTextContent(paths.newWord)
+    expect(screen.getByTestId('path')).toHaveTextContent(COMPOSE)
 
     // The button works again, and a second try can succeed.
     expect(saveButton()).toBeEnabled()
@@ -271,27 +293,40 @@ describe('WordFormPage, adding', () => {
     expect(api.create).toHaveBeenCalledTimes(2)
   })
 
-  it('draws a live preview that screen readers skip', async () => {
-    const user = userEvent.setup()
-    renderAt(paths.newWord)
+  it('is written straight onto the sheet, with hints where nothing is typed yet', () => {
+    renderAt(COMPOSE)
 
-    expect(screen.getByTestId('word-preview')).toHaveAttribute('aria-hidden', 'true')
-    expect(preview().getByText('new word')).toBeInTheDocument()
-    expect(preview().getByText('what it means')).toBeInTheDocument()
-    expect(preview().getByText('a sentence with it')).toBeInTheDocument()
+    expect(termInput()).toHaveAttribute('placeholder', 'new word')
+    expect(meaningInput()).toHaveAttribute('placeholder', 'what it means, in your own words')
+    expect(exampleInput()).toHaveAttribute('placeholder', 'a sentence that uses it')
+    expect(tagInput()).toHaveAttribute('placeholder', '#tags')
+  })
+
+  it('saves with Ctrl+Enter from any field, even the tag field', async () => {
+    const user = userEvent.setup()
+    api.create.mockResolvedValue({ ...petrichor, id: 'new-id' })
+    renderAt(COMPOSE)
 
     await user.type(termInput(), 'petrichor')
     await user.type(meaningInput(), 'The smell of rain.')
-    await user.type(tagInput(), 'nature,')
+    await user.type(tagInput(), 'nature')
+    await user.keyboard('{Control>}{Enter}{/Control}')
 
-    expect(preview().getByText('petrichor')).toBeInTheDocument()
-    expect(preview().getByText('The smell of rain.')).toBeInTheDocument()
-    expect(preview().getByText('#nature')).toBeInTheDocument()
-    expect(preview().queryByText('new word')).not.toBeInTheDocument()
+    expect(api.create).toHaveBeenCalledWith({
+      term: 'petrichor',
+      meaning: 'The smell of rain.',
+      example: null,
+      tags: ['nature'],
+      topicId: null,
+    })
+    // The stamp shows first, then the saved word opens.
+    expect(await screen.findByRole('button', { name: 'Kept!' })).toBeDisabled()
+    expect(await screen.findByText('Another page')).toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent(paths.word('new-id'))
   })
 
   it('has a Cancel link back to the notebook', () => {
-    renderAt(paths.newWord)
+    renderAt(COMPOSE)
 
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', paths.notebook)
   })
@@ -319,6 +354,34 @@ describe('WordFormPage, editing', () => {
     expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute('href', paths.word('w-7'))
   })
 
+  it('waits for the topics before showing the form, so nothing typed is thrown away', async () => {
+    const user = userEvent.setup()
+    const topics = pending<Topic[]>()
+    vi.mocked(topicsApi.list).mockReturnValue(topics.promise)
+    api.get.mockResolvedValue(petrichor)
+    renderAt(paths.editWord('w-7'))
+
+    // The word is here, the topics are not: still loading, nothing to type into yet.
+    await vi.waitFor(() => expect(api.get).toHaveBeenCalled())
+    expect(screen.getByRole('status')).toHaveTextContent(/opening the word/i)
+    expect(screen.queryByLabelText(/word or phrase/i)).not.toBeInTheDocument()
+
+    topics.resolve([TRAVEL])
+    const term = await screen.findByLabelText(/word or phrase/i)
+    await user.type(term, 'ous')
+    expect(screen.getByLabelText(/topic/i)).toBeInTheDocument()
+    expect(termInput()).toHaveValue('petrichorous')
+  })
+
+  it('still shows the form, without the topic field, when the topics fail to load', async () => {
+    vi.mocked(topicsApi.list).mockRejectedValue(new ApiError(500, 'No topics today.'))
+    api.get.mockResolvedValue(petrichor)
+    renderAt(paths.editWord('w-7'))
+
+    expect(await screen.findByLabelText(/word or phrase/i)).toHaveValue('petrichor')
+    expect(screen.queryByLabelText(/topic/i)).not.toBeInTheDocument()
+  })
+
   it('saves the changes with update and goes back to the word', async () => {
     const user = userEvent.setup()
     api.get.mockResolvedValue(petrichor)
@@ -338,6 +401,7 @@ describe('WordFormPage, editing', () => {
       meaning: 'How rain smells.',
       example: null,
       tags: ['nature', 'favourites'],
+      topicId: null,
     })
     expect(api.create).not.toHaveBeenCalled()
     expect(await screen.findByText('Another page')).toBeInTheDocument()

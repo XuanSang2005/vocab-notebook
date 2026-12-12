@@ -1,71 +1,14 @@
-import { randomUUID } from 'node:crypto'
-import { type INestApplication, ValidationPipe } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
-import { getRepositoryToken } from '@nestjs/typeorm'
+import type { INestApplication } from '@nestjs/common'
 import request from 'supertest'
-import { validationPipeOptions } from '../validation/validation.options'
-import { Word } from './word.entity'
-import { WordsController } from './words.controller'
-import { WordsService } from './words.service'
+import { UUID_SHAPE } from '../testing/fake-database'
+import { createTestApp } from '../testing/test-app'
 
-const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-/**
- * A fake database table kept in memory, so these tests need no running PostgreSQL.
- * It has only the repository methods WordsService calls, and copies PostgreSQL where the
- * difference would hide a bug: rows come back unordered unless an order is asked for, an id
- * that is not a uuid is an error, and a row changes only when it is saved.
- */
-class FakeWordsRepository {
-  private rows: Word[] = []
-  /** Each new row is one second newer than the one before, so "newest first" is unambiguous. */
-  private nextCreatedAt = Date.parse('2026-01-01T00:00:00.000Z')
-
-  create(fields: Partial<Word>): Word {
-    return Object.assign(new Word(), fields)
-  }
-
-  async find(options?: { order?: { createdAt?: 'ASC' | 'DESC' } }): Promise<Word[]> {
-    // Rows are stored oldest first; that is the order when the caller asks for none.
-    const copies = this.rows.map((row) => this.copy(row))
-    if (options?.order?.createdAt === 'DESC') copies.reverse()
-    return copies
-  }
-
-  async findOneBy(where: { id: string }): Promise<Word | null> {
-    if (!UUID_SHAPE.test(where.id)) {
-      throw new Error(`invalid input syntax for type uuid: "${where.id}"`)
-    }
-    const row = this.rows.find((candidate) => candidate.id === where.id)
-    return row ? this.copy(row) : null
-  }
-
-  async save(word: Word): Promise<Word> {
-    if (word.id === undefined) {
-      // A new row: the database makes up the id and the creation time.
-      word.id = randomUUID()
-      word.createdAt = new Date(this.nextCreatedAt)
-      this.nextCreatedAt += 1000
-      this.rows.push(this.copy(word))
-    } else {
-      this.rows = this.rows.map((row) => (row.id === word.id ? this.copy(word) : row))
-    }
-    return word
-  }
-
-  async remove(word: Word): Promise<Word> {
-    this.rows = this.rows.filter((row) => row.id !== word.id)
-    return word
-  }
-
-  private copy(word: Word): Word {
-    return Object.assign(new Word(), word, { tags: [...word.tags] })
-  }
-}
-
-/** A well-formed id that no word has. */
+/** A well-formed id that no word and no topic has. */
 const MISSING_ID = '3f2b8c1e-9d4a-4e6f-8a1b-5c7d9e0f1a2b'
 const MALFORMED_ID = 'not-a-uuid'
+
+const PART_OF_SPEECH_MESSAGE =
+  'Part of speech must be one of: noun, verb, adjective, adverb, pronoun, preposition, conjunction, interjection, phrase, idiom, phrasal-verb, other.'
 
 const TAG_SHAPE_MESSAGE =
   'Each tag can only use letters and digits, with single hyphens between them (for example: phrasal-verb).'
@@ -95,6 +38,14 @@ const brokenFields: Array<[description: string, field: object, message: string]>
     { example: 'a'.repeat(501) },
     'Example must be at most 500 characters.',
   ],
+  ['ipa is not text', { ipa: 5 }, 'IPA must be text.'],
+  [
+    'ipa is longer than 80 characters',
+    { ipa: 'a'.repeat(81) },
+    'IPA must be at most 80 characters.',
+  ],
+  ['partOfSpeech is not text', { partOfSpeech: 3 }, PART_OF_SPEECH_MESSAGE],
+  ['partOfSpeech is not in the list', { partOfSpeech: 'gerund' }, PART_OF_SPEECH_MESSAGE],
   ['tags is not a list', { tags: 'noun' }, 'Tags must be a list.'],
   ['tags is null', { tags: null }, 'Tags must be a list.'],
   [
@@ -113,6 +64,9 @@ const brokenFields: Array<[description: string, field: object, message: string]>
     { tags: ['a'.repeat(25)] },
     'Each tag must be at most 24 characters.',
   ],
+  ['topicId is not text', { topicId: 5 }, 'That topic does not exist.'],
+  ['topicId is not a uuid', { topicId: 'travel' }, 'That topic does not exist.'],
+  ['topicId is the id of no topic', { topicId: MISSING_ID }, 'That topic does not exist.'],
 ]
 
 describe('words API', () => {
@@ -134,19 +88,16 @@ describe('words API', () => {
     return response.body
   }
 
-  beforeEach(async () => {
-    const moduleRef = await Test.createTestingModule({
-      controllers: [WordsController],
-      providers: [
-        WordsService,
-        { provide: getRepositoryToken(Word), useValue: new FakeWordsRepository() },
-      ],
-    }).compile()
+  /** Creates a topic through the API and returns its id. */
+  async function createTopic(name: string): Promise<string> {
+    const response = await request(app.getHttpServer()).post('/topics').send({ name })
+    expect(response.status).toBe(201)
+    return response.body.id
+  }
 
-    app = moduleRef.createNestApplication()
-    // The same options as the real app (main.ts).
-    app.useGlobalPipes(new ValidationPipe(validationPipeOptions))
-    await app.init()
+  beforeEach(async () => {
+    const testApp = await createTestApp()
+    app = testApp.app
   })
 
   afterEach(async () => {
@@ -195,7 +146,10 @@ describe('words API', () => {
         term: 'serendipity',
         meaning: 'a happy accident',
         example: 'Finding this cafe was pure serendipity.',
+        ipa: null,
+        partOfSpeech: null,
         tags: ['noun'],
+        topicId: null,
         createdAt: expect.any(String),
       })
       // createdAt is an ISO 8601 timestamp.
@@ -221,6 +175,33 @@ describe('words API', () => {
       expect(word.term).toBe('serendipity')
       expect(word.meaning).toBe('a happy accident')
       expect(word.example).toBe('What luck.')
+    })
+
+    it('stores the IPA and the part of speech, trimmed and lower-cased', async () => {
+      const word = await createWord({ ipa: '  /ˌser.ənˈdɪp.ə.ti/ ', partOfSpeech: ' Noun ' })
+
+      expect(word.ipa).toBe('/ˌser.ənˈdɪp.ə.ti/')
+      expect(word.partOfSpeech).toBe('noun')
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body).toMatchObject({ ipa: '/ˌser.ənˈdɪp.ə.ti/', partOfSpeech: 'noun' })
+    })
+
+    it('accepts every part of speech in the list', async () => {
+      for (const partOfSpeech of ['phrasal-verb', 'idiom', 'interjection', 'other']) {
+        const word = await createWord({ partOfSpeech })
+        expect(word.partOfSpeech).toBe(partOfSpeech)
+      }
+    })
+
+    it.each([
+      ['an empty string', ''],
+      ['only spaces', '   '],
+      ['null', null],
+    ])('stores no IPA and no part of speech when they are %s', async (_description, value) => {
+      const word = await createWord({ ipa: value, partOfSpeech: value })
+
+      expect(word.ipa).toBeNull()
+      expect(word.partOfSpeech).toBeNull()
     })
 
     it('cleans up tags: trims, drops one leading # and lower-cases', async () => {
@@ -253,14 +234,34 @@ describe('words API', () => {
       expect(word.example).toBeNull()
     })
 
-    it('stores no example and no tags when both are left out', async () => {
+    it('stores no example, no tags and no topic when they are left out', async () => {
       const response = await request(app.getHttpServer())
         .post('/words')
         .send({ term: 'serendipity', meaning: 'a happy accident' })
 
       expect(response.status).toBe(201)
       expect(response.body.example).toBeNull()
+      expect(response.body.ipa).toBeNull()
+      expect(response.body.partOfSpeech).toBeNull()
       expect(response.body.tags).toEqual([])
+      expect(response.body.topicId).toBeNull()
+    })
+
+    it('puts the word in a topic', async () => {
+      const topicId = await createTopic('Travel')
+
+      const word = await createWord({ topicId })
+
+      expect(word.topicId).toBe(topicId)
+      // The topic was stored with the word, not only sent back.
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body.topicId).toBe(topicId)
+    })
+
+    it('stores no topic when topicId is null', async () => {
+      const word = await createWord({ topicId: null })
+
+      expect(word.topicId).toBeNull()
     })
 
     it('accepts values that are exactly at the limits', async () => {
@@ -268,6 +269,7 @@ describe('words API', () => {
         term: 'a'.repeat(80),
         meaning: 'b'.repeat(500),
         example: 'c'.repeat(500),
+        ipa: 'e'.repeat(80),
         tags: ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 'd'.repeat(24)],
       }
 
@@ -375,6 +377,7 @@ describe('words API', () => {
 
     it('can change every field at once, cleaning the values up as POST does', async () => {
       const word = await createWord()
+      const topicId = await createTopic('Travel')
 
       const response = await request(app.getHttpServer())
         .patch(`/words/${word.id}`)
@@ -382,7 +385,10 @@ describe('words API', () => {
           term: '  ephemeral ',
           meaning: ' lasting a very short time ',
           example: ' Fame is ephemeral. ',
+          ipa: ' /əˈfem.ɚ.əl/ ',
+          partOfSpeech: 'Adjective',
           tags: ['#Adjective', 'adjective', ' C1 '],
+          topicId,
         })
 
       expect(response.status).toBe(200)
@@ -391,7 +397,10 @@ describe('words API', () => {
         term: 'ephemeral',
         meaning: 'lasting a very short time',
         example: 'Fame is ephemeral.',
+        ipa: '/əˈfem.ɚ.əl/',
+        partOfSpeech: 'adjective',
         tags: ['adjective', 'c1'],
+        topicId,
         createdAt: word.createdAt,
       })
     })
@@ -408,6 +417,69 @@ describe('words API', () => {
 
       expect(response.status).toBe(200)
       expect(response.body).toEqual({ ...word, example: null })
+    })
+
+    it('removes the IPA and the part of speech when they are sent as null', async () => {
+      const word = await createWord({ ipa: '/ˈlʌk.i/', partOfSpeech: 'adjective' })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ ipa: null, partOfSpeech: null })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ ...word, ipa: null, partOfSpeech: null })
+    })
+
+    it('keeps the IPA and the part of speech when they are not sent', async () => {
+      const word = await createWord({ ipa: '/ˈlʌk.i/', partOfSpeech: 'adjective' })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ meaning: 'fortunate' })
+
+      expect(response.body).toMatchObject({ ipa: '/ˈlʌk.i/', partOfSpeech: 'adjective' })
+    })
+
+    it('moves the word to another topic', async () => {
+      const travel = await createTopic('Travel')
+      const food = await createTopic('Food')
+      const word = await createWord({ topicId: travel })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ topicId: food })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ ...word, topicId: food })
+      // The change was stored, not only sent back.
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body).toEqual(response.body)
+    })
+
+    it('takes the word out of its topic when topicId is null', async () => {
+      const topicId = await createTopic('Travel')
+      const word = await createWord({ topicId })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ topicId: null })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ ...word, topicId: null })
+    })
+
+    it('leaves the word in its topic when topicId is not sent', async () => {
+      const topicId = await createTopic('Travel')
+      const word = await createWord({ topicId })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ term: 'changed' })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ ...word, term: 'changed' })
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body.topicId).toBe(topicId)
     })
 
     it('removes all tags when an empty list is sent', async () => {

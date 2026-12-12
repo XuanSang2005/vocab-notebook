@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import { primaryButton, quietButton } from '../../components/styles.ts'
@@ -19,6 +20,15 @@ export function WordDetailPage() {
   const { id = '' } = useParams()
   const { data: word, error, loading, reload } = useLoad(id, () => wordsApi.get(id))
   usePageTitle(word?.term ?? 'Word')
+  // Only to name the word's topic. If this fails the page still works, without the name.
+  const { data: topics } = useLoad('topics', () => topicsApi.list())
+  const topic = topics?.find((candidate) => candidate.id === word?.topicId)
+  // The list the word lives in: its topic, the words without one, or (not known yet) all topics.
+  const listPath = !word
+    ? paths.notebook
+    : word.topicId
+      ? paths.topic(word.topicId)
+      : paths.unsorted
 
   /** Picks what to draw under the back link: a message, the skeleton or the word. */
   function renderContent() {
@@ -50,14 +60,14 @@ export function WordDetailPage() {
 
     return (
       <>
-        <WordSheet word={word} />
+        <WordSheet word={word} topic={topic} />
         <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
           <Link to={paths.editWord(word.id)} className={quietButton}>
             Edit
           </Link>
           {/* The key gives every word its own delete flow: a confirmation left open for
               one word must never carry over to another. */}
-          <DeleteWord key={word.id} id={word.id} />
+          <DeleteWord key={word.id} id={word.id} backTo={listPath} />
         </div>
       </>
     )
@@ -66,11 +76,11 @@ export function WordDetailPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <Link
-        to={paths.notebook}
+        to={listPath}
         className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-ink-soft transition-colors duration-200 hover:text-grape focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
       >
         <span aria-hidden>←</span>
-        Back to your words
+        {topic ? `Back to ${topic.name}` : 'Back to your words'}
       </Link>
 
       {renderContent()}

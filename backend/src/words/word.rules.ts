@@ -10,20 +10,43 @@ export const WORD_LIMITS = {
   tagMax: 24,
   /** A tag is lower-case letters and digits, with single hyphens between them. */
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
+  /** How the term is said, in IPA, for example "/ˈæp.əl/". */
+  ipaMax: 80,
 }
 
 /**
- * Removes the spaces around a piece of text.
- * Anything that is not a string is returned untouched, so the validation rules can reject it.
+ * The parts of speech a word can be marked with. The frontend's PARTS_OF_SPEECH
+ * (frontend/src/types/word.ts) is the same list; the column is varchar(20).
  */
-export function trimText(value: unknown): unknown {
-  return typeof value === 'string' ? value.trim() : value
+export const PARTS_OF_SPEECH = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'pronoun',
+  'preposition',
+  'conjunction',
+  'interjection',
+  'phrase',
+  'idiom',
+  'phrasal-verb',
+  'other',
+] as const
+export type PartOfSpeech = (typeof PARTS_OF_SPEECH)[number]
+
+/** True when `value` is one of PARTS_OF_SPEECH. */
+export function isPartOfSpeech(value: unknown): value is PartOfSpeech {
+  return typeof value === 'string' && (PARTS_OF_SPEECH as readonly string[]).includes(value)
 }
 
-/** Like `trimText`, but text that is empty after trimming becomes null ("no example"). */
-export function trimTextOrNull(value: unknown): unknown {
-  const trimmed = trimText(value)
-  return trimmed === '' ? null : trimmed
+/**
+ * Cleans up a part of speech as it was sent: "  Noun " becomes "noun", and empty text becomes
+ * null ("not set"). Anything that is not a string is returned untouched, so the rules can reject it.
+ */
+export function normalisePartOfSpeech(value: unknown): unknown {
+  if (typeof value !== 'string') return value
+  const cleaned = value.trim().toLowerCase()
+  return cleaned === '' ? null : cleaned
 }
 
 /** Cleans up one tag as the user typed it: "  #Phrasal-Verb " becomes "phrasal-verb". */
@@ -46,14 +69,6 @@ export function normaliseTags(value: unknown): unknown {
 }
 
 /**
- * For @ValidateIf: true when the field was sent at all (a field left out of the body is
- * undefined). Unlike @IsOptional, this still checks a field that was sent as null.
- */
-export function wasSent(_body: unknown, value: unknown): boolean {
-  return value !== undefined
-}
-
-/**
  * The message sent back (with status 400) for each rule that can fail.
  * The frontend shows these to the user as they are, so each is a full sentence.
  */
@@ -71,10 +86,18 @@ export const WORD_MESSAGES = {
   exampleNotText: 'Example must be text.',
   exampleTooLong: `Example must be at most ${WORD_LIMITS.exampleMax} characters.`,
 
+  ipaNotText: 'IPA must be text.',
+  ipaTooLong: `IPA must be at most ${WORD_LIMITS.ipaMax} characters.`,
+
+  partOfSpeechUnknown: `Part of speech must be one of: ${PARTS_OF_SPEECH.join(', ')}.`,
+
   tagsNotList: 'Tags must be a list.',
   tagsTooMany: `A word can have at most ${WORD_LIMITS.tagsMax} tags.`,
   tagNotText: 'Each tag must be text.',
   tagBadShape:
     'Each tag can only use letters and digits, with single hyphens between them (for example: phrasal-verb).',
   tagTooLong: `Each tag must be at most ${WORD_LIMITS.tagMax} characters.`,
+
+  /** For a topicId that is not a uuid at all, and for one that no topic has. */
+  topicNotFound: 'That topic does not exist.',
 }

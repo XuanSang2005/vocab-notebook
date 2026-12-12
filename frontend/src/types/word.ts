@@ -1,3 +1,23 @@
+/**
+ * The parts of speech a word can be marked with. The backend's PARTS_OF_SPEECH
+ * (backend/src/words/word.rules.ts) is the same list.
+ */
+export const PARTS_OF_SPEECH = [
+  'noun',
+  'verb',
+  'adjective',
+  'adverb',
+  'pronoun',
+  'preposition',
+  'conjunction',
+  'interjection',
+  'phrase',
+  'idiom',
+  'phrasal-verb',
+  'other',
+] as const
+export type PartOfSpeech = (typeof PARTS_OF_SPEECH)[number]
+
 /** One vocabulary entry the user has noted. */
 export interface Word {
   id: string
@@ -5,8 +25,18 @@ export interface Word {
   meaning: string
   /** A sentence that uses the term. Null when the user has not written one. */
   example: string | null
+  /**
+   * How the term is said, in IPA (for example "/ˈæp.əl/"). Null when not given.
+   * The API always sends `ipa` and `partOfSpeech`; they are optional here only so that test
+   * fixtures written before them still type-check. Treat undefined like null.
+   */
+  ipa?: string | null
+  /** Null when not given. */
+  partOfSpeech?: PartOfSpeech | null
   /** Lower-case, without the leading `#`. */
   tags: string[]
+  /** The topic this word belongs to, or null when it has not been put in one. */
+  topicId: string | null
   /** ISO 8601 timestamp */
   createdAt: string
 }
@@ -16,7 +46,14 @@ export interface WordInput {
   term: string
   meaning: string
   example: string | null
+  /**
+   * Left out: unchanged (or none, for a new word). Null or empty: none. Optional so that code
+   * that does not know these fields yet keeps working.
+   */
+  ipa?: string | null
+  partOfSpeech?: PartOfSpeech | null
   tags: string[]
+  topicId: string | null
 }
 
 /** Limits the backend enforces. Forms check the same ones so errors show before saving. */
@@ -26,6 +63,7 @@ export const WORD_LIMITS = {
   exampleMax: 500,
   tagsMax: 8,
   tagMax: 24,
+  ipaMax: 80,
   /** A tag is lower-case letters and digits, with single hyphens between them. */
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
 }

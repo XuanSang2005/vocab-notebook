@@ -3,18 +3,21 @@ import {
   ArrayMaxSize,
   IsArray,
   IsDefined,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   ValidateIf,
 } from 'class-validator'
+import { trimText, trimTextOrNull, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
 import {
+  normalisePartOfSpeech,
   normaliseTags,
-  trimText,
-  trimTextOrNull,
-  wasSent,
+  type PartOfSpeech,
+  PARTS_OF_SPEECH,
   WORD_LIMITS,
   WORD_MESSAGES,
 } from '../word.rules'
@@ -48,6 +51,19 @@ export class CreateWordDto {
   @IsOptional()
   example?: string | null
 
+  /** How the term is said, in IPA. May be left out, null or empty: all mean "not given". */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.ipaMax, { message: WORD_MESSAGES.ipaTooLong })
+  @IsString({ message: WORD_MESSAGES.ipaNotText })
+  @IsOptional()
+  ipa?: string | null
+
+  /** One of PARTS_OF_SPEECH, any case. May be left out, null or empty: all mean "not given". */
+  @Transform(({ value }) => normalisePartOfSpeech(value))
+  @IsIn(PARTS_OF_SPEECH, { message: WORD_MESSAGES.partOfSpeechUnknown })
+  @IsOptional()
+  partOfSpeech?: PartOfSpeech | null
+
   /**
    * May be left out, which means "no tags". The tags are cleaned up and de-duplicated first,
    * so the limit of 8 counts different tags.
@@ -60,4 +76,12 @@ export class CreateWordDto {
   @IsArray({ message: WORD_MESSAGES.tagsNotList })
   @ValidateIf(wasSent)
   tags?: string[]
+
+  /**
+   * The id of the topic the word goes in. May be left out or null: both mean "no topic".
+   * Only the shape is checked here; WordsService checks that the topic exists.
+   */
+  @IsUUID(undefined, { message: WORD_MESSAGES.topicNotFound })
+  @IsOptional()
+  topicId?: string | null
 }

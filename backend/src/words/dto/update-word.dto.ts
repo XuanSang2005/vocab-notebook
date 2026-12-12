@@ -2,18 +2,21 @@ import { Transform } from 'class-transformer'
 import {
   ArrayMaxSize,
   IsArray,
+  IsIn,
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   ValidateIf,
 } from 'class-validator'
+import { trimText, trimTextOrNull, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
 import {
+  normalisePartOfSpeech,
   normaliseTags,
-  trimText,
-  trimTextOrNull,
-  wasSent,
+  type PartOfSpeech,
+  PARTS_OF_SPEECH,
   WORD_LIMITS,
   WORD_MESSAGES,
 } from '../word.rules'
@@ -47,6 +50,19 @@ export class UpdateWordDto {
   @IsOptional()
   example?: string | null
 
+  /** Null or an empty string removes the IPA. */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.ipaMax, { message: WORD_MESSAGES.ipaTooLong })
+  @IsString({ message: WORD_MESSAGES.ipaNotText })
+  @IsOptional()
+  ipa?: string | null
+
+  /** One of PARTS_OF_SPEECH, any case. Null or an empty string removes it. */
+  @Transform(({ value }) => normalisePartOfSpeech(value))
+  @IsIn(PARTS_OF_SPEECH, { message: WORD_MESSAGES.partOfSpeechUnknown })
+  @IsOptional()
+  partOfSpeech?: PartOfSpeech | null
+
   /** Replaces the whole list of tags. Cleaned up and de-duplicated first, as when creating. */
   @Transform(({ value }) => normaliseTags(value))
   @MaxCharacters(WORD_LIMITS.tagMax, { each: true, message: WORD_MESSAGES.tagTooLong })
@@ -56,4 +72,9 @@ export class UpdateWordDto {
   @IsArray({ message: WORD_MESSAGES.tagsNotList })
   @ValidateIf(wasSent)
   tags?: string[]
+
+  /** Moves the word to this topic. Null takes the word out of its topic. */
+  @IsUUID(undefined, { message: WORD_MESSAGES.topicNotFound })
+  @IsOptional()
+  topicId?: string | null
 }

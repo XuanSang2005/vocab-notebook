@@ -52,6 +52,7 @@
   --animate-sway: sway 5s ease-in-out infinite alternate;
   --animate-hop: hop 0.9s var(--ease-soft) both;
   --animate-shake: shake 0.5s ease-in-out both;
+  --animate-visit: visit 3.4s var(--ease-soft) both;
 
   @keyframes drift {
     from {
@@ -171,6 +172,17 @@
       translate: 0 6px;
     }
   }
+  /* Comes up from below its own bottom edge, stays, and goes back down. */
+  @keyframes visit {
+    0%,
+    100% {
+      translate: 0 110%;
+    }
+    14%,
+    84% {
+      translate: 0 0;
+    }
+  }
 }
 
 /* `short:` styles apply on viewports with little height, such as small laptops. */
@@ -188,6 +200,18 @@
   }
   body:has([data-paper]) {
     @apply bg-paper text-ink;
+  }
+
+  /* No rubber-band scrolling: the page stops at its top and bottom edges instead of being
+     pulled past them (which showed empty space above the top bar and under the last row). */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* While a pop-up is open the page behind it must not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
   }
 
   /* Fraunces: rounder terminals everywhere, the quirky letterforms on italics only. */

@@ -2,8 +2,10 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { topicsApi } from '../../api/topics.ts'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import { paths } from '../../routes.ts'
+import type { Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { WordDetailPage } from './WordDetailPage.tsx'
 
@@ -13,8 +15,23 @@ vi.mock('../../api/words.ts', async (importOriginal) => {
   return { ...real, wordsApi: { get: vi.fn(), remove: vi.fn() } }
 })
 
+vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn() } }))
+
 const getWord = vi.mocked(wordsApi.get)
 const removeWord = vi.mocked(wordsApi.remove)
+const listTopics = vi.mocked(topicsApi.list)
+
+/** The topic the test word belongs to. */
+const NATURE: Topic = {
+  id: 't1',
+  name: 'Nature',
+  color: 'mint',
+  description: null,
+  sharedBy: null,
+  publishedAt: null,
+  wordCount: 1,
+  createdAt: '2026-01-01T10:00:00.000Z',
+}
 
 const petrichor: Word = {
   id: 'w1',
@@ -22,6 +39,7 @@ const petrichor: Word = {
   meaning: 'The smell of rain on dry earth.',
   example: 'The whole street smelled of petrichor.',
   tags: ['nature', 'weather'],
+  topicId: 't1',
   // Midday in the machine's own time zone, so the date reads 12 Dec wherever the tests run.
   createdAt: new Date(2026, 11, 12, 12).toISOString(),
 }
@@ -44,6 +62,7 @@ function renderWordPage() {
       <Routes>
         <Route path={paths.word(':id')} element={<WordDetailPage />} />
         <Route path={paths.notebook} element={<p>The notebook list</p>} />
+        <Route path={paths.topic(':id')} element={<p>The topic page</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -61,6 +80,7 @@ async function openConfirmation() {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  listTopics.mockResolvedValue([NATURE])
 })
 
 describe('WordDetailPage', () => {
@@ -78,14 +98,19 @@ describe('WordDetailPage', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('petrichor')
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
     expect(screen.getByText('The smell of rain on dry earth.')).toBeInTheDocument()
-    expect(screen.getByText('The whole street smelled of petrichor.')).toHaveClass(
-      'font-hand',
-      'text-grape',
-    )
+    // The example is set apart by its colour, in the same plain type as the meaning.
+    const example = screen.getByText('The whole street smelled of petrichor.')
+    expect(example).toHaveClass('text-grape')
+    expect(example).not.toHaveClass('font-hand')
     expect(screen.getByText(/^Added/)).toHaveTextContent('Added 12 Dec 2026')
-    expect(screen.getByRole('link', { name: /back to your words/i })).toHaveAttribute(
+    // The way back is the word's topic, named once the topics have loaded.
+    expect(await screen.findByRole('link', { name: 'Back to Nature' })).toHaveAttribute(
       'href',
-      paths.notebook,
+      '/app/topics/t1',
+    )
+    expect(screen.getByRole('link', { name: /^Topic:\s*Nature$/ })).toHaveAttribute(
+      'href',
+      '/app/topics/t1',
     )
   })
 
@@ -97,6 +122,26 @@ describe('WordDetailPage', () => {
     expect(screen.getByText('The smell of rain on dry earth.')).toBeInTheDocument()
     expect(screen.queryByText(/smelled of petrichor/)).not.toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Tags' })).not.toBeInTheDocument()
+  })
+
+  it('shows how the word is said and its part of speech, under the term', async () => {
+    getWord.mockResolvedValue({ ...petrichor, ipa: '/ˈpet.rɪ.kɔːr/', partOfSpeech: 'noun' })
+    renderWordPage()
+
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.getByText('/ˈpet.rɪ.kɔːr/').parentElement).toHaveTextContent(
+      'Pronunciation: /ˈpet.rɪ.kɔːr/',
+    )
+    expect(screen.getByText('noun')).toHaveTextContent('Part of speech: noun')
+  })
+
+  it('leaves out the pronunciation line when the word has neither', async () => {
+    getWord.mockResolvedValue({ ...petrichor, ipa: null, partOfSpeech: null })
+    renderWordPage()
+
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByText(/pronunciation:/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/part of speech:/i)).not.toBeInTheDocument()
   })
 
   it('says so when the word is not in the notebook', async () => {
@@ -128,16 +173,16 @@ describe('WordDetailPage', () => {
     expect(getWord).toHaveBeenCalledTimes(2)
   })
 
-  it('links each tag to the notebook filtered by that tag', async () => {
+  it('links each tag to the word’s topic filtered by that tag', async () => {
     getWord.mockResolvedValue({ ...petrichor, tags: ['nature', 'rain & sun'] })
     renderWordPage()
 
     const tags = within(await screen.findByRole('list', { name: 'Tags' })).getAllByRole('link')
     expect(tags).toHaveLength(2)
     expect(tags[0]).toHaveTextContent('#nature')
-    expect(tags[0]).toHaveAttribute('href', '/app?tag=nature')
+    expect(tags[0]).toHaveAttribute('href', '/app/topics/t1?tag=nature')
     // Characters that mean something in a URL are encoded.
-    expect(tags[1]).toHaveAttribute('href', '/app?tag=rain%20%26%20sun')
+    expect(tags[1]).toHaveAttribute('href', '/app/topics/t1?tag=rain%20%26%20sun')
   })
 
   it('links to the edit form', async () => {
@@ -184,7 +229,7 @@ describe('WordDetailPage: deleting', () => {
     expect(removeWord).not.toHaveBeenCalled()
   })
 
-  it('deletes the word and goes to the notebook', async () => {
+  it('deletes the word and goes back to its topic', async () => {
     const request = deferred<void>()
     removeWord.mockReturnValue(request.promise)
     const { user, confirmation } = await openConfirmation()
@@ -198,7 +243,7 @@ describe('WordDetailPage: deleting', () => {
 
     request.resolve()
 
-    expect(await screen.findByText('The notebook list')).toBeInTheDocument()
+    expect(await screen.findByText('The topic page')).toBeInTheDocument()
   })
 
   it('shows why a delete failed and lets the user try again', async () => {
@@ -217,16 +262,16 @@ describe('WordDetailPage: deleting', () => {
 
     await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByText('The notebook list')).toBeInTheDocument()
+    expect(await screen.findByText('The topic page')).toBeInTheDocument()
     expect(removeWord).toHaveBeenCalledTimes(2)
   })
 
-  it('goes to the notebook when the word was already deleted somewhere else', async () => {
+  it('goes back to the topic when the word was already deleted somewhere else', async () => {
     removeWord.mockRejectedValue(new ApiError(404, 'Word not found'))
     const { user, confirmation } = await openConfirmation()
 
     await user.click(within(confirmation).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByText('The notebook list')).toBeInTheDocument()
+    expect(await screen.findByText('The topic page')).toBeInTheDocument()
   })
 })
