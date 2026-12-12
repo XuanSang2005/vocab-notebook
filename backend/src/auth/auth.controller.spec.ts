@@ -473,6 +473,25 @@ describe('auth API', () => {
       expect(response.headers.location).toBe(`${APP}/app/topics/t1`)
     })
 
+    it('keeps a long capture address, such as a word picked up on another site', async () => {
+      const next = `/app/capture?${new URLSearchParams({
+        term: 'petrichor',
+        context: 'The street smelled of petrichor after the storm. '.repeat(10),
+        url: 'https://news.example/articles/2026/12/a-long-article-name?utm_source=feed',
+        title: 'A long article title',
+      })}`
+      expect(next.length).toBeGreaterThan(500)
+      const start = await request(server()).get('/auth/google').query({ next })
+      const state = new URL(start.headers.location).searchParams.get('state')!
+
+      const response = await request(server())
+        .get('/auth/google/callback')
+        .query({ code: 'the-code', state })
+        .set('Cookie', [cookieOf(start, 'vn_oauth_state')!, cookieOf(start, 'vn_oauth_next')!])
+
+      expect(response.headers.location).toBe(`${APP}${next}`)
+    })
+
     it.each(['https://evil.example/app', '//evil.example/app', '/login', '/app\\@evil'])(
       'ignores a next that is not a notebook page: %s',
       async (next) => {

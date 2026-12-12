@@ -150,3 +150,34 @@ describe('NewWordDialog: Save & add another', () => {
     expect(form.meaning()).toHaveFocus()
   })
 })
+
+describe('NewWordDialog: starting filled in', () => {
+  it('starts with the values it is given, then gives the next word a blank sheet', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <NewWordDialog
+          open
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+          topics={TOPICS}
+          initial={{ term: 'petrichor', example: 'The street smelled of petrichor.' }}
+        />
+      </MemoryRouter>,
+    )
+    const dialog = within(screen.getByRole('dialog', { name: 'New word' }))
+    const meaning = dialog.getByLabelText(/^meaning/i)
+
+    expect(dialog.getByLabelText(/word or phrase/i)).toHaveValue('petrichor')
+    expect(dialog.getByLabelText(/^example/i)).toHaveValue('The street smelled of petrichor.')
+    // The word is written already: the meaning is next.
+    expect(meaning).toHaveFocus()
+
+    await user.type(meaning, 'The smell of rain on dry earth.')
+    await user.click(dialog.getByRole('button', { name: 'Save & add another' }))
+
+    expect(await dialog.findByText('Saved “petrichor”')).toBeInTheDocument()
+    expect(dialog.getByLabelText(/word or phrase/i)).toHaveValue('')
+    expect(dialog.getByLabelText(/^example/i)).toHaveValue('')
+  })
+})
