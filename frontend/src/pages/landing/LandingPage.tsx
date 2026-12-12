@@ -6,13 +6,13 @@ import { WordRiver } from './sections/WordRiver.tsx'
 import { WordStory } from './sections/WordStory.tsx'
 
 /**
- * The public front door. `data-landing` switches the document to the light paper theme
+ * The public front door. `data-paper` switches the document to the light paper theme
  * (see global.css). Uses `overflow-x-clip`, not `hidden`, so sticky sections keep working.
  */
 export function LandingPage() {
   return (
     <div
-      data-landing
+      data-paper
       className="relative overflow-x-clip bg-paper font-sans text-ink selection:bg-butter"
     >
       <Nav />

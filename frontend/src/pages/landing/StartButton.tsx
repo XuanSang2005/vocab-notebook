@@ -1,5 +1,5 @@
-/** Where the "start" buttons lead: the notebook itself. */
-export const NOTEBOOK_PATH = '/app'
+import { Link } from 'react-router'
+import { paths } from '../../routes.ts'
 
 interface StartButtonProps {
   children: string
@@ -16,8 +16,8 @@ const LOOKS = {
 /** A link into the notebook, styled as a button. */
 export function StartButton({ children, look = 'solid' }: StartButtonProps) {
   return (
-    <a
-      href={NOTEBOOK_PATH}
+    <Link
+      to={paths.notebook}
       className={`group inline-flex items-center gap-2 rounded-full font-medium transition-[translate,box-shadow,background-color] duration-300 ease-soft focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-grape ${LOOKS[look]}`}
     >
       {children}
@@ -33,6 +33,6 @@ export function StartButton({ children, look = 'solid' }: StartButtonProps) {
       >
         <path d="M4 10h12M11 5l5 5-5 5" />
       </svg>
-    </a>
+    </Link>
   )
 }

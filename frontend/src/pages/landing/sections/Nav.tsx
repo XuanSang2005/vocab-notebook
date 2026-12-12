@@ -1,5 +1,5 @@
 import { StartButton } from '../StartButton.tsx'
-import { Wordmark } from '../Wordmark.tsx'
+import { Wordmark } from '../../../components/Wordmark.tsx'
 
 export function Nav() {
   return (

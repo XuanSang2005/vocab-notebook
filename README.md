@@ -9,7 +9,7 @@ A web app for noting down every new vocabulary word: its meaning, an example, an
 
 ## Getting started
 
-Requires Node 24 or newer (see `.nvmrc`) and a running PostgreSQL.
+Requires Node 24 or newer (see `.nvmrc`) and a running PostgreSQL 13 or newer.
 
 ```sh
 npm install
@@ -24,7 +24,7 @@ npm run dev
 
 `npm run dev` starts both servers:
 
-- Frontend at http://localhost:5173 (landing page; the notebook is at http://localhost:5173/app)
+- Frontend at http://localhost:5173 (landing page; your words are at http://localhost:5173/app)
 - Backend at http://localhost:3000 (try http://localhost:3000/api/health)
 
 The frontend calls the backend through `/api/...`; in development Vite forwards those requests
@@ -83,16 +83,22 @@ vocab-notebook/
 │   ├── vite.config.ts        Vite, Tailwind, test setup, /api proxy
 │   └── src/
 │       ├── main.tsx          Entry point: mounts <App />
-│       ├── App.tsx           App shell: decides which page to show
+│       ├── App.tsx           App shell: decides which page to show (the route table)
+│       ├── routes.ts         Every URL in the app, in one place
 │       ├── pages/            One folder per page
 │       │   ├── landing/      Public landing page, shown at /
 │       │   │   ├── LandingPage.tsx
 │       │   │   ├── sections/ One file per screen: Hero, WordStory, WordRiver, TagShelf, FinalCall
 │       │   │   └── motion/   Scroll and reveal animation helpers
-│       │   └── home/         The notebook itself, shown at /app
-│       │       ├── HomePage.tsx
-│       │       └── HomePage.test.tsx
-│       ├── types/            Shared TypeScript types (Word)
+│       │   ├── home/         The word list, shown at /app: search, tag filter, sort
+│       │   ├── word-form/    Add a word (/app/new) and edit one (/app/words/:id/edit)
+│       │   ├── word-detail/  One word (/app/words/:id), with edit and delete
+│       │   └── not-found/    Shown for any unknown address
+│       ├── components/       Used by two or more pages: AppShell (frame around the notebook
+│       │                     pages), NotePaper, Wordmark, styles.ts (shared class names)
+│       ├── api/              words.ts (calls /api/words), useLoad.ts (loading hook)
+│       ├── hooks/            usePageTitle.ts
+│       ├── types/            Shared TypeScript types (Word, WordInput, limits)
 │       ├── styles/
 │       │   └── global.css    Tailwind entry point and theme
 │       └── test/
@@ -108,10 +114,18 @@ vocab-notebook/
 │       │   ├── database.module.ts   Opens the connection for the app
 │       │   ├── data-source.ts       Same connection, for the migration CLI
 │       │   └── migrations/          One file per database change
-│       └── health/           One folder per resource
-│           ├── health.module.ts
-│           ├── health.controller.ts        GET /api/health
-│           └── health.controller.spec.ts
+│       ├── validation/       Request-body checking shared by every resource
+│       ├── health/           One folder per resource
+│       │   ├── health.module.ts
+│       │   ├── health.controller.ts        GET /api/health
+│       │   └── health.controller.spec.ts
+│       └── words/            The words API: GET, POST, PATCH, DELETE /api/words
+│           ├── word.entity.ts              The `words` table
+│           ├── word.rules.ts               Limits and clean-up rules for a word
+│           ├── dto/                        What a request body may contain
+│           ├── words.controller.ts         URLs, input, output
+│           ├── words.service.ts            Reads and writes the database
+│           └── words.controller.spec.ts
 └── package.json              Root scripts; frontend and backend are npm workspaces
 ```
 

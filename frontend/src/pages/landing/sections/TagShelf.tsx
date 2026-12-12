@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Reveal } from '../motion/Reveal.tsx'
-import { NotePaper } from '../NotePaper.tsx'
+import { NotePaper } from '../../../components/NotePaper.tsx'
 
 type Tag = 'travel' | 'books' | 'feelings' | 'work'
 

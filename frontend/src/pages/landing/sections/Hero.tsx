@@ -1,7 +1,7 @@
 import type { PointerEvent } from 'react'
 import { Mark } from '../motion/Mark.tsx'
 import { useScrollProgress } from '../motion/useScrollProgress.ts'
-import { NotePaper } from '../NotePaper.tsx'
+import { NotePaper } from '../../../components/NotePaper.tsx'
 import { StartButton } from '../StartButton.tsx'
 
 interface Slip {

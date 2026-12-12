@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Mark } from '../motion/Mark.tsx'
 import { useMediaQuery } from '../motion/useMediaQuery.ts'
 import { useScrollProgress } from '../motion/useScrollProgress.ts'
-import { NotePaper } from '../NotePaper.tsx'
+import { NotePaper } from '../../../components/NotePaper.tsx'
 
 /**
  * The four beats of noting a word. `from` and `to` are the share of the scroll each one owns;

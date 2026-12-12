@@ -1,7 +1,7 @@
 import { Reveal } from '../motion/Reveal.tsx'
 import { useScrollProgress } from '../motion/useScrollProgress.ts'
 import { StartButton } from '../StartButton.tsx'
-import { Wordmark } from '../Wordmark.tsx'
+import { Wordmark } from '../../../components/Wordmark.tsx'
 
 export function FinalCall() {
   const ref = useScrollProgress<HTMLElement>('passing')
