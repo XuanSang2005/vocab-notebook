@@ -7,7 +7,7 @@ import type { PartOfSpeech } from './word.rules'
  * One vocabulary entry the user has noted. A row of the `words` table.
  *
  * The API returns this object as it is, so the property names here are the JSON field names:
- * `{ id, term, meaning, example, ipa, partOfSpeech, tags, topicId, createdAt }`.
+ * `{ id, term, meaning, example, ipa, partOfSpeech, notes, tags, topicId, createdAt }`.
  * `userId` is left out of the JSON (see toJSON).
  *
  * The table itself is created by the migration in `database/migrations/`; keep the two in step.
@@ -35,6 +35,13 @@ export class Word {
   /** One of PARTS_OF_SPEECH in word.rules.ts. Null when not given. */
   @Column({ name: 'part_of_speech', type: 'varchar', length: 20, nullable: true })
   partOfSpeech: PartOfSpeech | null
+
+  /**
+   * The user's own notes on the word: a mnemonic, collocations, where they met it. Free text
+   * that may run over several lines. Null when not given. Personal: never shown in the library.
+   */
+  @Column({ type: 'varchar', length: 1000, nullable: true })
+  notes: string | null
 
   /** Lower-case, without the leading `#`. */
   @Column({ type: 'text', array: true, default: () => "'{}'" })

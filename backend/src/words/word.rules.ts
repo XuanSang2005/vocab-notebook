@@ -12,6 +12,8 @@ export const WORD_LIMITS = {
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
   /** How the term is said, in IPA, for example "/ˈæp.əl/". */
   ipaMax: 80,
+  /** The user's own notes on the word; may run over several lines. */
+  notesMax: 1000,
 }
 
 /**
@@ -88,6 +90,9 @@ export const WORD_MESSAGES = {
 
   ipaNotText: 'IPA must be text.',
   ipaTooLong: `IPA must be at most ${WORD_LIMITS.ipaMax} characters.`,
+
+  notesNotText: 'Notes must be text.',
+  notesTooLong: `Notes must be at most ${WORD_LIMITS.notesMax} characters.`,
 
   partOfSpeechUnknown: `Part of speech must be one of: ${PARTS_OF_SPEECH.join(', ')}.`,
 

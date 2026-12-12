@@ -64,6 +64,13 @@ export class CreateWordDto {
   @IsOptional()
   partOfSpeech?: PartOfSpeech | null
 
+  /** The user's own notes, over several lines if they like. Left out, null or empty: none. */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.notesMax, { message: WORD_MESSAGES.notesTooLong })
+  @IsString({ message: WORD_MESSAGES.notesNotText })
+  @IsOptional()
+  notes?: string | null
+
   /**
    * May be left out, which means "no tags". The tags are cleaned up and de-duplicated first,
    * so the limit of 8 counts different tags.

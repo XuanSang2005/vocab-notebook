@@ -85,4 +85,15 @@ describe('WordRow', () => {
     expect(screen.getByText('n.')).toHaveAttribute('aria-hidden')
     expect(screen.getByText('noun')).toBeInTheDocument()
   })
+
+  it('shows how the term is said beside it', () => {
+    render(
+      <MemoryRouter>
+        <WordRows>
+          <WordRow word={{ ...wanderlust, ipa: '/ˈwɒn.də.lʌst/' }} />
+        </WordRows>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('/ˈwɒn.də.lʌst/')).toHaveTextContent('Pronunciation: /ˈwɒn.də.lʌst/')
+  })
 })

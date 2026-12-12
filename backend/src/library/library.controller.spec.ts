@@ -207,6 +207,17 @@ describe('library API', () => {
       expect(terms).toEqual(['luggage', 'passport'])
     })
 
+    it('never shows the notes of a word: they are personal', async () => {
+      const topic = await createTopic('Travel')
+      await createWord(topic.id, 'passport', { notes: 'Mine alone: my own mnemonic.' })
+      await share(topic.id)
+
+      const response = await request(app.getHttpServer()).get(`/library/${topic.id}`)
+
+      expect(response.body.words[0]).not.toHaveProperty('notes')
+      expect(JSON.stringify(response.body)).not.toContain('Mine alone')
+    })
+
     it('answers 404 for a private topic, the same as for one that does not exist', async () => {
       const topic = await createTopic('Travel')
       await createWord(topic.id, 'passport')

@@ -51,6 +51,7 @@ export class WordsService {
       example: input.example ?? null,
       ipa: input.ipa ?? null,
       partOfSpeech: input.partOfSpeech ?? null,
+      notes: input.notes ?? null,
       tags: input.tags ?? [],
       topicId: input.topicId ?? null,
     })
@@ -72,6 +73,7 @@ export class WordsService {
     if (changes.example !== undefined) word.example = changes.example
     if (changes.ipa !== undefined) word.ipa = changes.ipa
     if (changes.partOfSpeech !== undefined) word.partOfSpeech = changes.partOfSpeech
+    if (changes.notes !== undefined) word.notes = changes.notes
     if (changes.tags !== undefined) word.tags = changes.tags
     // Null is a change too: it takes the word out of its topic.
     if (changes.topicId !== undefined) word.topicId = changes.topicId

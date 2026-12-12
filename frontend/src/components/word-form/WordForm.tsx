@@ -51,6 +51,10 @@ const FILL_NAMES: Record<FillField, string> = {
   partOfSpeech: 'part of speech',
 }
 
+/** True for a field "Fill with Penny" can write. */
+const isFillField = (name: keyof WordFormValues): name is FillField =>
+  (FILL_FIELDS as string[]).includes(name)
+
 /** "a", "a and b", "a, b and c". */
 function listOf(names: string[]): string {
   return names.length < 2
@@ -143,6 +147,11 @@ export function WordForm({
   const [savingNext, setSavingNext] = useState(false)
   /** "Saved “…”", shown for a moment after "Save & add another". */
   const [savedNote, setSavedNote] = useState<string | null>(null)
+  /**
+   * In the pop-up the notes field waits behind an "Add notes" button, to keep the form short.
+   * It starts open when the word already has notes.
+   */
+  const [notesOpen, setNotesOpen] = useState(() => Boolean(word?.notes))
   /** Where "Fill with Penny" stands, and what to say about it. */
   const [fill, setFill] = useState<{ status: FillStatus; message: string }>({
     status: 'idle',
@@ -230,13 +239,14 @@ export function WordForm({
       forgetFill()
       return
     }
+    if (!isFillField(name)) return
     setFilledByPenny((current) =>
       current.includes(name) ? current.filter((field) => field !== name) : current,
     )
     setOffers((current) => {
       if (!(name in current)) return current
       const rest = { ...current }
-      delete rest[name as FillField]
+      delete rest[name]
       return rest
     })
   }
@@ -361,8 +371,8 @@ export function WordForm({
     },
     onBlur: () => setVisited((current) => [...current, name]),
     error: triedToSave || visited.includes(name) ? errors[name] : undefined,
-    filledByPenny: name !== 'term' && filledByPenny.includes(name),
-    notice: name === 'term' ? undefined : offerFor(name),
+    filledByPenny: isFillField(name) && filledByPenny.includes(name),
+    notice: isFillField(name) ? offerFor(name) : undefined,
   })
 
   /** The "Part of speech" list's props. */
@@ -404,6 +414,8 @@ export function WordForm({
     const firstInvalid =
       TEXT_FIELDS.find((name) => errors[name]) ?? (committed.error ? 'tags' : undefined)
     if (firstInvalid) {
+      // Notes too long can only be typed in an open field, but make sure it is on screen.
+      if (firstInvalid === 'notes') setNotesOpen(true)
       document.getElementById(ids[firstInvalid])?.focus()
       return
     }
@@ -475,6 +487,7 @@ export function WordForm({
   function startNextWord(saved: Word, keptTags: string[]) {
     remember(saved)
     setValues(initialValues())
+    setNotesOpen(false)
     setTags(tagField(keptTags))
     forgetFill()
     setFilledByPenny([])
@@ -629,6 +642,26 @@ export function WordForm({
             compact
             inputClassName="text-base leading-normal"
           />
+          {notesOpen ? (
+            <TextField
+              {...textField('notes')}
+              {...NOTES_FIELD}
+              autoFocus={!word?.notes}
+              compact
+              inputClassName="text-base leading-normal"
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setNotesOpen(true)}
+              className="-my-1 inline-flex min-h-9 items-center gap-1.5 rounded-full text-sm font-medium text-ink-soft transition-colors duration-200 hover:text-grape focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
+            >
+              <span aria-hidden className="text-base leading-none">
+                +
+              </span>
+              Add notes
+            </button>
+          )}
           {topics.length > 0 && (
             <TopicSelect
               id={ids.topic}
@@ -764,6 +797,11 @@ export function WordForm({
             optional
             inputClassName="text-lg leading-normal text-grape"
           />
+          <TextField
+            {...textField('notes')}
+            {...NOTES_FIELD}
+            inputClassName="text-lg leading-normal"
+          />
           {topics.length > 0 && (
             <TopicSelect id={ids.topic} topics={topics} value={topicId} onChange={setTopicId} />
           )}
@@ -817,6 +855,15 @@ export function WordForm({
       </form>
     </div>
   )
+}
+
+/** What the notes field looks like in both forms. */
+const NOTES_FIELD = {
+  label: 'Notes',
+  placeholder: 'a memory trick, words it goes with, where you met it',
+  max: WORD_LIMITS.notesMax,
+  multiline: true,
+  optional: true,
 }
 
 /** A small key, as drawn in keyboard hints. */
