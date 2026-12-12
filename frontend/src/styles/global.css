@@ -129,11 +129,11 @@
   }
 
   /* The landing page is always light, whatever the system theme. */
-  html:has([data-landing]) {
+  html:has([data-paper]) {
     color-scheme: light;
     scroll-behavior: smooth;
   }
-  body:has([data-landing]) {
+  body:has([data-paper]) {
     @apply bg-paper text-ink;
   }
 

@@ -1,9 +1,27 @@
+import { Route, Routes } from 'react-router'
+import { AppShell } from './components/AppShell.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
 import { LandingPage } from './pages/landing/LandingPage.tsx'
-import { NOTEBOOK_PATH } from './pages/landing/StartButton.tsx'
+import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx'
+import { WordDetailPage } from './pages/word-detail/WordDetailPage.tsx'
+import { WordFormPage } from './pages/word-form/WordFormPage.tsx'
+import { paths } from './routes.ts'
 
-/** App shell. Decides which page to show; pages hold their own content. */
+/**
+ * App shell. Decides which page to show; pages hold their own content.
+ * Everything except the landing page is drawn inside <AppShell />.
+ */
 export function App() {
-  const inNotebook = window.location.pathname.startsWith(NOTEBOOK_PATH)
-  return inNotebook ? <HomePage /> : <LandingPage />
+  return (
+    <Routes>
+      <Route path={paths.landing} element={<LandingPage />} />
+      <Route element={<AppShell />}>
+        <Route path={paths.notebook} element={<HomePage />} />
+        <Route path={paths.newWord} element={<WordFormPage />} />
+        <Route path={paths.word(':id')} element={<WordDetailPage />} />
+        <Route path={paths.editWord(':id')} element={<WordFormPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  )
 }
