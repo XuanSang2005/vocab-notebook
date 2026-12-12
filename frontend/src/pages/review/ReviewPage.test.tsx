@@ -24,6 +24,8 @@ vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn() } }))
 vi.mock('../../api/reviews.ts', () => ({
   reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn() },
 }))
+// The daily goal under the result has its own tests (GoalNote.test.tsx): here it stays loading.
+vi.mock('../../api/progress.ts', () => ({ progressApi: { get: () => new Promise(() => {}) } }))
 
 const listWords = vi.mocked(wordsApi.list)
 const listTopics = vi.mocked(topicsApi.list)

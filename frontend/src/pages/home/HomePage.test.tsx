@@ -19,6 +19,8 @@ vi.mock('../../api/topics.ts', () => ({
 
 // The "Due today" panel has its own tests (DueToday.test.tsx): here it stays loading.
 vi.mock('../../api/reviews.ts', () => ({ reviewsApi: { summary: () => new Promise(() => {}) } }))
+// So does the "Today's goal" panel (GoalPanel.test.tsx).
+vi.mock('../../api/progress.ts', () => ({ progressApi: { get: () => new Promise(() => {}) } }))
 
 const listWords = vi.mocked(wordsApi.list)
 const listTopics = vi.mocked(topicsApi.list)

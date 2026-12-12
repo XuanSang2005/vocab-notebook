@@ -48,6 +48,13 @@ export class User {
   @Column({ name: 'password_hash', type: 'text', nullable: true })
   passwordHash: string | null
 
+  /**
+   * How many different words the person wants to review a day (1 to 200, checked by the
+   * API). New accounts start at 10. See progress/progress.rules.ts.
+   */
+  @Column({ name: 'daily_goal', type: 'smallint', default: 10 })
+  dailyGoal: number
+
   /** When the person first signed in; set by PostgreSQL. */
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date

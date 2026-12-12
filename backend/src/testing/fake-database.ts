@@ -181,7 +181,7 @@ class FakeWordsRepository {
   }
 }
 
-/** The fake `users` table. It has only the repository methods AuthService calls. */
+/** The fake `users` table. It has only the repository methods AuthService and ProgressService call. */
 class FakeUsersRepository {
   constructor(private readonly database: FakeDatabase) {}
 
@@ -221,6 +221,14 @@ class FakeUsersRepository {
       )
     }
     return user
+  }
+
+  /** Changes `changes` in the user whose id is `where.id`, like an UPDATE statement. */
+  async update(where: { id: string }, changes: Partial<User>): Promise<void> {
+    checkIsUuid(where.id)
+    this.database.userRows = this.database.userRows.map((row) =>
+      row.id === where.id ? Object.assign(new User(), row, changes) : row,
+    )
   }
 }
 
@@ -365,6 +373,7 @@ export class FakeDatabase {
       email: null,
       avatarUrl: null,
       passwordHash: null,
+      dailyGoal: 10,
       createdAt: this.nextCreatedAt(),
       ...fields,
     } satisfies User)

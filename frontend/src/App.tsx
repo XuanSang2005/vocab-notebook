@@ -10,6 +10,7 @@ import { LandingPage } from './pages/landing/LandingPage.tsx'
 import { LoginPage } from './pages/login/LoginPage.tsx'
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx'
 import { ReviewPage } from './pages/review/ReviewPage.tsx'
+import { StatsPage } from './pages/stats/StatsPage.tsx'
 import { TopicPage } from './pages/topic/TopicPage.tsx'
 import { WordDetailPage } from './pages/word-detail/WordDetailPage.tsx'
 import { WordFormPage } from './pages/word-form/WordFormPage.tsx'
@@ -34,6 +35,7 @@ export function App() {
           <Route path={paths.review} element={<ReviewPage />} />
           <Route path={paths.capture} element={<CapturePage />} />
           <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
+          <Route path={paths.stats} element={<StatsPage />} />
         </Route>
         <Route path={paths.library} element={<LibraryPage />} />
         <Route path={paths.libraryTopic(':id')} element={<LibraryTopicPage />} />
