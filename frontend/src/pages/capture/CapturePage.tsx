@@ -6,7 +6,7 @@ import { primaryButton, quietButton } from '../../components/styles.ts'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
 import { paths } from '../../routes.ts'
 import type { Word } from '../../types/word.ts'
-import { captureFromParams } from './capture.ts'
+import { captureFromParams, sourceNote } from './capture.ts'
 
 /**
  * /app/capture: adds a word picked up on another site, sent by the bookmarklet or the Share
@@ -36,7 +36,7 @@ function Capture({ params }: { params: URLSearchParams }) {
     if (opened.current) return
     opened.current = true
     openNewWord({
-      initial: { term: capture.term, example: capture.example },
+      initial: { term: capture.term, example: capture.example, notes: sourceNote(capture) },
       onClose: () => setClosed(true),
     })
   }, [openNewWord, capture])

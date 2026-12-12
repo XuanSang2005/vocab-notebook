@@ -11,6 +11,8 @@ export interface WordFormValues {
   /** How the term is said, in IPA, for example "/ˈæp.əl/". */
   ipa: string
   partOfSpeech: PartOfSpeech | ''
+  /** The learner's own notes, possibly over several lines. */
+  notes: string
 }
 
 /** The name of one text field: every field but the part of speech, which is a list. */
@@ -28,13 +30,14 @@ export function fieldIds(prefix: string) {
     example: `${prefix}-example`,
     ipa: `${prefix}-ipa`,
     partOfSpeech: `${prefix}-part-of-speech`,
+    notes: `${prefix}-notes`,
     tags: `${prefix}-tags`,
     topic: `${prefix}-topic`,
   }
 }
 
 /** The text fields from top to bottom: the order in which the first invalid one is looked for. */
-export const TEXT_FIELDS: TextFieldName[] = ['term', 'ipa', 'meaning', 'example']
+export const TEXT_FIELDS: TextFieldName[] = ['term', 'ipa', 'meaning', 'example', 'notes']
 
 /** What the form starts with: empty when adding, the saved word when editing. */
 export function initialValues(word?: Word): WordFormValues {
@@ -44,6 +47,7 @@ export function initialValues(word?: Word): WordFormValues {
     example: word?.example ?? '',
     ipa: word?.ipa ?? '',
     partOfSpeech: word?.partOfSpeech ?? '',
+    notes: word?.notes ?? '',
   }
 }
 
@@ -76,13 +80,17 @@ export function validate(values: WordFormValues): Partial<Record<TextFieldName, 
     errors.ipa = `Keep the pronunciation to ${WORD_LIMITS.ipaMax} characters or fewer.`
   }
 
+  if (values.notes.trim().length > WORD_LIMITS.notesMax) {
+    errors.notes = `Keep the notes to ${WORD_LIMITS.notesMax} characters or fewer.`
+  }
+
   return errors
 }
 
 /**
  * Builds what is sent to the API: trimmed text, and `null` for an example left empty.
  *
- * The pronunciation and the part of speech are sent only when they say something new: for a
+ * The pronunciation, the part of speech and the notes are sent only when they say something new: for a
  * new word when they are filled in, for `saved` (the word being edited) when they differ from
  * what it has. Left out, the API keeps what the word had (none, for a new word).
  */
@@ -105,5 +113,7 @@ export function toWordInput(
   if (ipa !== (saved?.ipa ?? null)) input.ipa = ipa
   const partOfSpeech = values.partOfSpeech || null
   if (partOfSpeech !== (saved?.partOfSpeech ?? null)) input.partOfSpeech = partOfSpeech
+  const notes = values.notes.trim() || null
+  if (notes !== (saved?.notes ?? null)) input.notes = notes
   return input
 }

@@ -81,6 +81,8 @@ describe('CapturePage', () => {
     expect(popUp.getByLabelText(/^example/i)).toHaveValue(
       'After the storm, petrichor filled the whole street.',
     )
+    // Where it was found goes in the notes, which show already.
+    expect(popUp.getByLabelText(/^notes/i)).toHaveValue('From Rain words: https://example.com/rain')
     // The word is there already, so the meaning is next.
     expect(popUp.getByLabelText(/^meaning/i)).toHaveFocus()
     // Behind it (out of reach while the pop-up is open), where the word comes from.
@@ -106,6 +108,7 @@ describe('CapturePage', () => {
         term: 'petrichor',
         meaning: 'The smell of rain on dry earth.',
         example: 'After the storm, petrichor filled the whole street.',
+        notes: 'From Rain words: https://example.com/rain',
       }),
     ])
     expect(screen.getByRole('link', { name: 'petrichor' })).toHaveAttribute('href', '/app/words/w1')

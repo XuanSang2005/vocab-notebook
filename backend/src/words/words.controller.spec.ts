@@ -44,6 +44,12 @@ const brokenFields: Array<[description: string, field: object, message: string]>
     { ipa: 'a'.repeat(81) },
     'IPA must be at most 80 characters.',
   ],
+  ['notes is not text', { notes: ['a', 'b'] }, 'Notes must be text.'],
+  [
+    'notes is longer than 1000 characters',
+    { notes: 'a'.repeat(1001) },
+    'Notes must be at most 1000 characters.',
+  ],
   ['partOfSpeech is not text', { partOfSpeech: 3 }, PART_OF_SPEECH_MESSAGE],
   ['partOfSpeech is not in the list', { partOfSpeech: 'gerund' }, PART_OF_SPEECH_MESSAGE],
   ['tags is not a list', { tags: 'noun' }, 'Tags must be a list.'],
@@ -148,6 +154,7 @@ describe('words API', () => {
         example: 'Finding this cafe was pure serendipity.',
         ipa: null,
         partOfSpeech: null,
+        notes: null,
         tags: ['noun'],
         topicId: null,
         createdAt: expect.any(String),
@@ -184,6 +191,26 @@ describe('words API', () => {
       expect(word.partOfSpeech).toBe('noun')
       const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
       expect(stored.body).toMatchObject({ ipa: '/ˌser.ənˈdɪp.ə.ti/', partOfSpeech: 'noun' })
+    })
+
+    it('stores the notes, trimmed at the ends, keeping the line breaks inside', async () => {
+      const notes = 'Sounds like "seren-dipity".\nSeen in: The Economist'
+
+      const word = await createWord({ notes: `  ${notes}\n\n` })
+
+      expect(word.notes).toBe(notes)
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body.notes).toBe(notes)
+    })
+
+    it.each([
+      ['an empty string', ''],
+      ['only spaces and line breaks', ' \n  '],
+      ['null', null],
+    ])('stores no notes when they are %s', async (_description, notes) => {
+      const word = await createWord({ notes })
+
+      expect(word.notes).toBeNull()
     })
 
     it('accepts every part of speech in the list', async () => {
@@ -243,6 +270,7 @@ describe('words API', () => {
       expect(response.body.example).toBeNull()
       expect(response.body.ipa).toBeNull()
       expect(response.body.partOfSpeech).toBeNull()
+      expect(response.body.notes).toBeNull()
       expect(response.body.tags).toEqual([])
       expect(response.body.topicId).toBeNull()
     })
@@ -270,6 +298,7 @@ describe('words API', () => {
         meaning: 'b'.repeat(500),
         example: 'c'.repeat(500),
         ipa: 'e'.repeat(80),
+        notes: 'n'.repeat(1000),
         tags: ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 'd'.repeat(24)],
       }
 
@@ -387,6 +416,7 @@ describe('words API', () => {
           example: ' Fame is ephemeral. ',
           ipa: ' /əˈfem.ɚ.əl/ ',
           partOfSpeech: 'Adjective',
+          notes: ' Opposite: permanent. ',
           tags: ['#Adjective', 'adjective', ' C1 '],
           topicId,
         })
@@ -399,6 +429,7 @@ describe('words API', () => {
         example: 'Fame is ephemeral.',
         ipa: '/əˈfem.ɚ.əl/',
         partOfSpeech: 'adjective',
+        notes: 'Opposite: permanent.',
         tags: ['adjective', 'c1'],
         topicId,
         createdAt: word.createdAt,
@@ -428,6 +459,28 @@ describe('words API', () => {
 
       expect(response.status).toBe(200)
       expect(response.body).toEqual({ ...word, ipa: null, partOfSpeech: null })
+    })
+
+    it.each([
+      ['null', null],
+      ['an empty string', ''],
+    ])('removes the notes when they are sent as %s', async (_description, notes) => {
+      const word = await createWord({ notes: 'Rhymes with "ducky".' })
+
+      const response = await request(app.getHttpServer()).patch(`/words/${word.id}`).send({ notes })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ ...word, notes: null })
+    })
+
+    it('keeps the notes when they are not sent', async () => {
+      const word = await createWord({ notes: 'Rhymes with "ducky".' })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ meaning: 'fortunate' })
+
+      expect(response.body.notes).toBe('Rhymes with "ducky".')
     })
 
     it('keeps the IPA and the part of speech when they are not sent', async () => {

@@ -1,6 +1,7 @@
 import { type INestApplication, type Provider, ValidationPipe } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import { DataSource } from 'typeorm'
 import { AuthService } from '../auth/auth.service'
@@ -13,7 +14,7 @@ import { LibraryService } from '../library/library.service'
 import { Topic } from '../topics/topic.entity'
 import { TopicsController } from '../topics/topics.controller'
 import { TopicsService } from '../topics/topics.service'
-import { validationPipeOptions } from '../validation/validation.options'
+import { JSON_BODY_LIMIT, validationPipeOptions } from '../validation/validation.options'
 import { Word } from '../words/word.entity'
 import { WordsController } from '../words/words.controller'
 import { WordsService } from '../words/words.service'
@@ -96,8 +97,9 @@ export async function createTestApp(): Promise<{
     ],
   }).compile()
 
-  const app = moduleRef.createNestApplication()
+  const app = moduleRef.createNestApplication<NestExpressApplication>()
   // The same options as the real app (main.ts).
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT })
   app.useGlobalPipes(new ValidationPipe(validationPipeOptions))
   await app.init()
   return { app, database, session }

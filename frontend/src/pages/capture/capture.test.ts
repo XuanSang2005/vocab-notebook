@@ -5,6 +5,7 @@ import {
   cleanTerm,
   exampleFrom,
   looksLikeProperNoun,
+  sourceNote,
   webAddress,
 } from './capture.ts'
 
@@ -198,5 +199,35 @@ describe('captureFromParams: from the Share menu', () => {
     expect(capture({ text: 'A long page title here', title: 'A long page title here' }).term).toBe(
       '',
     )
+  })
+})
+
+describe('sourceNote', () => {
+  const page = { term: 'petrichor', example: '' }
+
+  it('names the page and gives its address', () => {
+    expect(sourceNote({ ...page, sourceUrl: 'https://example.com/a', sourceTitle: 'Rain' })).toBe(
+      'From Rain: https://example.com/a',
+    )
+  })
+
+  it('gives the address alone when the page had no title', () => {
+    expect(sourceNote({ ...page, sourceUrl: 'https://example.com/a', sourceTitle: null })).toBe(
+      'https://example.com/a',
+    )
+  })
+
+  it('is empty without an address', () => {
+    expect(sourceNote({ ...page, sourceUrl: null, sourceTitle: 'Rain' })).toBe('')
+  })
+
+  it('shortens a long title so the note fits the limit', () => {
+    const note = sourceNote({
+      ...page,
+      sourceUrl: 'https://example.com/a',
+      sourceTitle: 'x'.repeat(WORD_LIMITS.notesMax),
+    })
+    expect(note).toHaveLength(WORD_LIMITS.notesMax)
+    expect(note).toMatch(/…: https:\/\/example\.com\/a$/)
   })
 })

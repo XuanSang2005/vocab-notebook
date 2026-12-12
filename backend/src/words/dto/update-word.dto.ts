@@ -63,6 +63,13 @@ export class UpdateWordDto {
   @IsOptional()
   partOfSpeech?: PartOfSpeech | null
 
+  /** Null or an empty string removes the notes. */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.notesMax, { message: WORD_MESSAGES.notesTooLong })
+  @IsString({ message: WORD_MESSAGES.notesNotText })
+  @IsOptional()
+  notes?: string | null
+
   /** Replaces the whole list of tags. Cleaned up and de-duplicated first, as when creating. */
   @Transform(({ value }) => normaliseTags(value))
   @MaxCharacters(WORD_LIMITS.tagMax, { each: true, message: WORD_MESSAGES.tagTooLong })

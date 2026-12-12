@@ -15,7 +15,7 @@ import { TopicPage } from './TopicPage.tsx'
 // errors with `instanceof ApiError`.
 vi.mock('../../api/words.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../../api/words.ts')>()
-  return { ...original, wordsApi: { list: vi.fn(), create: vi.fn() } }
+  return { ...original, wordsApi: { list: vi.fn(), create: vi.fn(), import: vi.fn() } }
 })
 
 vi.mock('../../api/topics.ts', () => ({
@@ -246,6 +246,41 @@ describe('TopicPage', () => {
       'href',
       '/app/review?topic=t1',
     )
+  })
+
+  it('imports words into this topic and loads them into the list', async () => {
+    const user = userEvent.setup()
+    vi.mocked(wordsApi.import).mockResolvedValue({ created: 1, skipped: [] })
+    renderAt(PAGE)
+    await waitForList()
+
+    await user.click(screen.getByRole('button', { name: 'Import' }))
+    const dialog = screen.getByRole('dialog', { name: 'Import words' })
+    await within(dialog).findByRole('option', { name: 'Trips', selected: true })
+    await user.click(within(dialog).getByLabelText('Paste your words'))
+    await user.paste('itinerary\ta plan of a journey')
+    listWords.mockResolvedValue([{ ...WORDS[0], id: 'w4', term: 'itinerary' }, ...WORDS])
+    await user.click(within(dialog).getByRole('button', { name: 'Import 1 word' }))
+
+    expect(wordsApi.import).toHaveBeenCalledWith({
+      topicId: 't1',
+      words: [expect.objectContaining({ term: 'itinerary' })],
+    })
+    expect(await screen.findByRole('heading', { level: 2, name: 'itinerary' })).toBeInTheDocument()
+    // Already on the topic's page: no link to it.
+    expect(within(dialog).queryByRole('link', { name: 'Open Trips' })).not.toBeInTheDocument()
+  })
+
+  it('offers to export the words of this topic', async () => {
+    const user = userEvent.setup()
+    renderAt(PAGE)
+    await waitForList()
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Export words' })
+    expect(await within(dialog).findByText('3 words from Trips.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Download for Anki' })).toBeEnabled()
   })
 
   it('says so when the topic does not exist', async () => {

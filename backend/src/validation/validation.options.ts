@@ -14,3 +14,10 @@ export const validationPipeOptions: ValidationPipeOptions = {
   // Report one message per field: the first rule that fails.
   stopAtFirstError: true,
 }
+
+/**
+ * The largest JSON body the app reads. Express's own limit (100 kB) is too small for an
+ * import (POST /api/words/import), which sends up to 500 words at once. Used by main.ts and
+ * by the specs.
+ */
+export const JSON_BODY_LIMIT = '5mb'

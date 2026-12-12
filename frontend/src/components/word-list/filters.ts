@@ -41,7 +41,9 @@ export function filterWords(words: Word[], filters: Filters, masteryMap?: Master
     if (needle === '') return true
 
     // The search looks at everything the user wrote about the word, ignoring case.
-    const haystack = [word.term, word.meaning, word.example ?? ''].join('\n').toLowerCase()
+    const haystack = [word.term, word.meaning, word.example ?? '', word.notes ?? '']
+      .join('\n')
+      .toLowerCase()
     return haystack.includes(needle)
   })
 }

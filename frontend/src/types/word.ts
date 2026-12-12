@@ -33,6 +33,11 @@ export interface Word {
   ipa?: string | null
   /** Null when not given. */
   partOfSpeech?: PartOfSpeech | null
+  /**
+   * The user's own notes (a mnemonic, collocations, where they met the word), possibly over
+   * several lines. Null when not given. Optional for the same reason as `ipa`.
+   */
+  notes?: string | null
   /** Lower-case, without the leading `#`. */
   tags: string[]
   /** The topic this word belongs to, or null when it has not been put in one. */
@@ -52,6 +57,8 @@ export interface WordInput {
    */
   ipa?: string | null
   partOfSpeech?: PartOfSpeech | null
+  /** Same as `ipa`: left out keeps what the word has; null or empty removes the notes. */
+  notes?: string | null
   tags: string[]
   topicId: string | null
 }
@@ -64,6 +71,22 @@ export const WORD_LIMITS = {
   tagsMax: 8,
   tagMax: 24,
   ipaMax: 80,
+  notesMax: 1000,
   /** A tag is lower-case letters and digits, with single hyphens between them. */
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
+}
+
+/** What is sent to import many words at once: they all go in one topic (null: none). */
+export interface WordImport {
+  topicId: string | null
+  /** At most 500. Each is checked like a new word; `topicId` is given once, above. */
+  words: Array<Omit<WordInput, 'topicId'>>
+}
+
+/** What the API answers to an import. */
+export interface ImportResult {
+  /** How many words were added. */
+  created: number
+  /** The words that were left out (already there, or twice in the import), and why. */
+  skipped: Array<{ term: string; reason: string }>
 }

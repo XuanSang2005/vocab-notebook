@@ -23,13 +23,14 @@ import {
 } from '../word.rules'
 
 /**
- * The body of POST /api/words.
+ * The fields of a new word, without its topic: what each word of an import holds (see
+ * ImportWordsDto), and the base of CreateWordDto.
  *
  * How to read a field: @Transform cleans the value up first (trimming etc.). Then the rules
  * below it are checked from the bottom one up, and only the first that fails is reported.
  * UpdateWordDto has the same rules; change both together.
  */
-export class CreateWordDto {
+export class WordFieldsDto {
   @Transform(({ value }) => trimText(value))
   @MaxCharacters(WORD_LIMITS.termMax, { message: WORD_MESSAGES.termTooLong })
   @IsNotEmpty({ message: WORD_MESSAGES.termEmpty })
@@ -64,6 +65,13 @@ export class CreateWordDto {
   @IsOptional()
   partOfSpeech?: PartOfSpeech | null
 
+  /** The user's own notes, over several lines if they like. Left out, null or empty: none. */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.notesMax, { message: WORD_MESSAGES.notesTooLong })
+  @IsString({ message: WORD_MESSAGES.notesNotText })
+  @IsOptional()
+  notes?: string | null
+
   /**
    * May be left out, which means "no tags". The tags are cleaned up and de-duplicated first,
    * so the limit of 8 counts different tags.
@@ -76,7 +84,10 @@ export class CreateWordDto {
   @IsArray({ message: WORD_MESSAGES.tagsNotList })
   @ValidateIf(wasSent)
   tags?: string[]
+}
 
+/** The body of POST /api/words: the fields of a word (see WordFieldsDto) and its topic. */
+export class CreateWordDto extends WordFieldsDto {
   /**
    * The id of the topic the word goes in. May be left out or null: both mean "no topic".
    * Only the shape is checked here; WordsService checks that the topic exists.

@@ -144,6 +144,24 @@ describe('WordDetailPage', () => {
     expect(screen.queryByText(/part of speech:/i)).not.toBeInTheDocument()
   })
 
+  it('shows the learner’s notes, keeping their line breaks', async () => {
+    getWord.mockResolvedValue({ ...petrichor, notes: 'Greek: petra + ichor.\nFrom a podcast.' })
+    renderWordPage()
+
+    const notes = await screen.findByRole('region', { name: 'Notes' })
+    const text = within(notes).getByText(/petra \+ ichor/)
+    expect(text.textContent).toBe('Greek: petra + ichor.\nFrom a podcast.')
+    expect(text).toHaveClass('whitespace-pre-line')
+  })
+
+  it('leaves out the notes when the word has none', async () => {
+    getWord.mockResolvedValue({ ...petrichor, notes: null })
+    renderWordPage()
+
+    await screen.findByRole('heading', { level: 1 })
+    expect(screen.queryByRole('region', { name: 'Notes' })).not.toBeInTheDocument()
+  })
+
   it('says so when the word is not in the notebook', async () => {
     getWord.mockRejectedValue(new ApiError(404, 'Word not found'))
     renderWordPage()

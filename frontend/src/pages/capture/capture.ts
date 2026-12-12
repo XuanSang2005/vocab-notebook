@@ -146,3 +146,18 @@ export function captureFromParams(params: URLSearchParams): Capture {
     sourceTitle: title || null,
   }
 }
+
+/**
+ * The word's notes for where it was found: "From <title>: <address>", or the address alone
+ * when the page had no title. The title is shortened when the whole would not fit the notes'
+ * limit; an address too long even alone is left out. Empty when there is no address.
+ */
+export function sourceNote({ sourceUrl, sourceTitle }: Capture): string {
+  if (!sourceUrl || sourceUrl.length > WORD_LIMITS.notesMax) return ''
+  if (!sourceTitle) return sourceUrl
+
+  const room = WORD_LIMITS.notesMax - `From : ${sourceUrl}`.length
+  if (room < 1) return sourceUrl
+  const title = sourceTitle.length <= room ? sourceTitle : `${sourceTitle.slice(0, room - 1)}…`
+  return `From ${title}: ${sourceUrl}`
+}

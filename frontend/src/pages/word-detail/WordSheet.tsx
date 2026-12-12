@@ -30,7 +30,8 @@ interface WordSheetProps {
 
 /**
  * One word written large on a notebook sheet: when it was added, the term with how it is said
- * and its part of speech, its meaning, the example sentence and the tags. Each tag links to the word's topic filtered by that tag.
+ * and its part of speech, its meaning, the example sentence, the learner's own notes and the
+ * tags. Each tag links to the word's topic filtered by that tag.
  */
 export function WordSheet({ word, topic }: WordSheetProps) {
   const added = formatDate(word.createdAt)
@@ -96,6 +97,18 @@ export function WordSheet({ word, topic }: WordSheetProps) {
           <p className="mt-3 leading-relaxed wrap-anywhere whitespace-pre-line text-grape md:text-lg">
             {word.example}
           </p>
+        )}
+
+        {word.notes && (
+          <section aria-labelledby="word-notes" className="mt-6 rounded-2xl bg-butter/45 px-4 py-3">
+            <h2
+              id="word-notes"
+              className="text-xs font-medium tracking-wider text-ink/60 uppercase"
+            >
+              Notes
+            </h2>
+            <p className="mt-1 leading-relaxed wrap-anywhere whitespace-pre-line">{word.notes}</p>
+          </section>
         )}
 
         {word.tags.length > 0 && (

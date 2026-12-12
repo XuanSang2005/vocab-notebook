@@ -12,6 +12,10 @@ export const WORD_LIMITS = {
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
   /** How the term is said, in IPA, for example "/ˈæp.əl/". */
   ipaMax: 80,
+  /** The user's own notes on the word; may run over several lines. */
+  notesMax: 1000,
+  /** The most words one import (POST /api/words/import) may hold. */
+  importMax: 500,
 }
 
 /**
@@ -98,6 +102,9 @@ export const WORD_MESSAGES = {
   ipaNotText: 'IPA must be text.',
   ipaTooLong: `IPA must be at most ${WORD_LIMITS.ipaMax} characters.`,
 
+  notesNotText: 'Notes must be text.',
+  notesTooLong: `Notes must be at most ${WORD_LIMITS.notesMax} characters.`,
+
   partOfSpeechUnknown: `Part of speech must be one of: ${PARTS_OF_SPEECH.join(', ')}.`,
 
   tagsNotList: 'Tags must be a list.',
@@ -107,6 +114,29 @@ export const WORD_MESSAGES = {
     'Each tag can only use letters and digits, with single hyphens between them (for example: phrasal-verb).',
   tagTooLong: `Each tag must be at most ${WORD_LIMITS.tagMax} characters.`,
 
+  importNotList: 'Words must be a list.',
+  importEmpty: 'There are no words to import.',
+  importTooMany: `An import can hold at most ${WORD_LIMITS.importMax} words.`,
+
   /** For a topicId that is not a uuid at all, and for one that no topic has. */
   topicNotFound: 'That topic does not exist.',
+}
+
+/**
+ * Why a word of an import was not added (see WordsService.importWords). The frontend shows
+ * these as they are.
+ */
+export const IMPORT_SKIP_REASONS = {
+  alreadyInTopic: 'Already in this topic.',
+  alreadyUnsorted: 'Already among your words without a topic.',
+  repeated: 'Appears more than once in the import.',
+}
+
+/**
+ * A term as it is compared to find a word the user already has: no difference of case, of
+ * spacing, or of how accents are stored. The frontend's normaliseTerm
+ * (frontend/src/components/word-form/duplicates.ts) does the same.
+ */
+export function comparableTerm(term: string): string {
+  return term.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 }

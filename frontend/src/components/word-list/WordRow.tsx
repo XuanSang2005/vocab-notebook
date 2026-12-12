@@ -44,7 +44,7 @@ interface WordRowProps {
 }
 
 /**
- * One word as one row of three columns: the term (with its part of speech and tags), its
+ * One word as one row of three columns: the term (with its part of speech, pronunciation and tags), its
  * meaning, its example. Each part stays on one line; text too long for its column ends in "…"
  * and shows in full on the word's page. On a phone the three parts stack.
  *
@@ -80,6 +80,12 @@ export function WordRow({ word, topicName, tone = 'bg-white', mastery }: WordRow
             <span className="shrink-0 pl-0.5 text-xs text-ink-soft italic">
               <span aria-hidden>{partOfSpeechShort(word.partOfSpeech)}</span>
               <span className="sr-only">{partOfSpeechLabel(word.partOfSpeech)}</span>
+            </span>
+          )}
+          {word.ipa && (
+            <span className="min-w-0 truncate pl-0.5 text-sm text-ink-soft">
+              <span className="sr-only">Pronunciation: </span>
+              {word.ipa}
             </span>
           )}
           {/* Hears the word without leaving the list: above the link's overlay, so the

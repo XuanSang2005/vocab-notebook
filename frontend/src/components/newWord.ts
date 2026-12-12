@@ -20,6 +20,7 @@ export interface OpenNewWordOptions {
 export interface NewWordInitial {
   term?: string
   example?: string
+  notes?: string
 }
 
 /** What NewWordProvider shares with the pages under it. */

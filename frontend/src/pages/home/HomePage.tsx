@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
+import { useWordsChanged } from '../../components/import-export/wordsChanged.ts'
 import { useWordSaved } from '../../components/newWord.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { primaryButton, quietButton } from '../../components/styles.ts'
@@ -54,6 +55,8 @@ export function HomePage() {
   }
   // A word saved from the top bar's pop-up changes the topic cards, the search and the rail.
   useWordSaved(reload)
+  // So do words imported from the account menu.
+  useWordsChanged(reload)
 
   // Exactly one of these is drawn under the search box; `status` says the same in a few words.
   let content: ReactNode
