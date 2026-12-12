@@ -75,3 +75,18 @@ export const WORD_LIMITS = {
   /** A tag is lower-case letters and digits, with single hyphens between them. */
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
 }
+
+/** What is sent to import many words at once: they all go in one topic (null: none). */
+export interface WordImport {
+  topicId: string | null
+  /** At most 500. Each is checked like a new word; `topicId` is given once, above. */
+  words: Array<Omit<WordInput, 'topicId'>>
+}
+
+/** What the API answers to an import. */
+export interface ImportResult {
+  /** How many words were added. */
+  created: number
+  /** The words that were left out (already there, or twice in the import), and why. */
+  skipped: Array<{ term: string; reason: string }>
+}

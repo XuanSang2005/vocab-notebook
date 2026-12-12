@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useMatch, useNavigate } from 'react-router'
 import { signOut } from '../api/auth.ts'
 import { useSession } from '../hooks/useSession.ts'
 import { paths } from '../routes.ts'
+import { ImportDialog } from './import-export/ImportDialog.tsx'
 import { quietButton } from './styles.ts'
 
 /**
- * The right end of the top bar: who is signed in, with a small menu to sign out.
- * Shows a "Sign in" link when nobody is.
+ * The right end of the top bar: who is signed in, with a small menu to import words and to
+ * sign out. Shows a "Sign in" link when nobody is.
  */
 export function ProfileMenu() {
   const session = useSession()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  /** Which pop-up the menu opened, if any. */
+  const [dialog, setDialog] = useState<'import' | null>(null)
+  // On a topic's page, words are imported into that topic at first.
+  const topicId = useMatch(paths.topic(':id'))?.params.id
+  const pageTopicId = topicId && paths.topic(topicId) !== paths.unsorted ? topicId : null
   const wrapper = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
 
@@ -99,6 +105,25 @@ export function ProfileMenu() {
             type="button"
             role="menuitem"
             onClick={() => {
+              setOpen(false)
+              setDialog('import')
+            }}
+            className={menuItem}
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className={menuIcon}>
+              <path
+                d="M10 3v9.5M6.5 9 10 12.5 13.5 9M4 13.5v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Import words
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
               signOut()
               setOpen(false)
               navigate(paths.login)
@@ -120,9 +145,21 @@ export function ProfileMenu() {
           </button>
         </div>
       )}
+
+      <ImportDialog
+        open={dialog === 'import'}
+        onClose={() => setDialog(null)}
+        defaultTopicId={pageTopicId}
+      />
     </div>
   )
 }
+
+/** A line of the menu, and its icon. */
+const menuItem =
+  'group mt-1.5 flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-[0.95rem] font-medium transition-colors duration-200 hover:bg-lilac/30 hover:text-grape focus-visible:outline-2 focus-visible:outline-grape'
+const menuIcon =
+  'size-[1.125rem] fill-none stroke-ink-soft stroke-[1.75] transition-colors duration-200 group-hover:stroke-grape'
 
 interface BadgeProps {
   initial: string

@@ -1,4 +1,4 @@
-import type { Word, WordInput } from '../types/word.ts'
+import type { ImportResult, Word, WordImport, WordInput } from '../types/word.ts'
 import { json, request } from './http.ts'
 
 export { ApiError } from './http.ts'
@@ -14,4 +14,6 @@ export const wordsApi = {
   create: (input: WordInput) => request<Word>(url(), json('POST', input)),
   update: (id: string, input: WordInput) => request<Word>(url(id), json('PATCH', input)),
   remove: (id: string) => request<void>(url(id), { method: 'DELETE' }),
+  /** Adds many words to one topic, all or none. Terms already in that topic are skipped. */
+  import: (input: WordImport) => request<ImportResult>(`${url()}/import`, json('POST', input)),
 }

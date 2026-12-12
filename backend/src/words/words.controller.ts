@@ -2,9 +2,11 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@ne
 import { CurrentUser } from '../auth/session.decorators'
 import type { User } from '../auth/user.entity'
 import { CreateWordDto } from './dto/create-word.dto'
+import { ImportWordsDto } from './dto/import-words.dto'
 import { UpdateWordDto } from './dto/update-word.dto'
 import type { Word } from './word.entity'
 import { WordsService } from './words.service'
+import type { ImportResult } from './words.types'
 
 /**
  * The HTTP routes for words. Request bodies are checked against the DTO classes by the
@@ -32,6 +34,15 @@ export class WordsController {
   @Post()
   create(@CurrentUser() user: User, @Body() body: CreateWordDto): Promise<Word> {
     return this.wordsService.create(user.id, body)
+  }
+
+  /**
+   * POST /api/words/import: adds many words to one topic at once, all or none, and answers
+   * 201 with how many were added and which were skipped (see WordsService.importWords).
+   */
+  @Post('import')
+  importWords(@CurrentUser() user: User, @Body() body: ImportWordsDto): Promise<ImportResult> {
+    return this.wordsService.importWords(user.id, body)
   }
 
   /** PATCH /api/words/:id: changes the fields that were sent and answers with the word, or 404. */

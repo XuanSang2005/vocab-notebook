@@ -5,6 +5,8 @@ import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import { useNewWord, useWordSaved } from '../../components/newWord.ts'
+import { ImportDialog } from '../../components/import-export/ImportDialog.tsx'
+import { useWordsChanged } from '../../components/import-export/wordsChanged.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { dangerButton, errorText, primaryButton, quietButton } from '../../components/styles.ts'
 import { TopicDialog } from '../../components/TopicDialog.tsx'
@@ -22,7 +24,8 @@ const UNSORTED = 'unsorted'
 /**
  * One topic, at /app/topics/:id: its name on a coloured band, then its words as cards that
  * can be searched, filtered by tag and sorted. /app/topics/unsorted shows the words that
- * have no topic. A topic with words can be shared in the library from here.
+ * have no topic. A topic with words can be shared in the library from here, and words can be
+ * imported into it (from Quizlet or a CSV file).
  *
  * Its "New word" buttons open the top bar's pop-up (see AppShell), starting on this topic; a
  * word saved there is loaded into the list in place, without the page being drawn again.
@@ -33,7 +36,7 @@ export function TopicPage() {
   const wordsLoad = useLoad('words', () => wordsApi.list())
   const topicsLoad = useLoad('topics', () => topicsApi.list())
   /** Which pop-up is open, if any. */
-  const [dialog, setDialog] = useState<'topic' | 'share' | null>(null)
+  const [dialog, setDialog] = useState<'topic' | 'share' | 'import' | null>(null)
   const openNewWord = useNewWord()
   const addWord = () => openNewWord({ topicId: isUnsorted ? null : id })
 
@@ -47,6 +50,8 @@ export function TopicPage() {
   }
   // A word saved from the pop-up may belong here, and changes the topics' word counts.
   useWordSaved(reload)
+  // So do words imported from here or from the account menu.
+  useWordsChanged(reload)
 
   const name = isUnsorted ? 'Unsorted' : topic?.name
   usePageTitle(name ?? 'Topic')
@@ -126,6 +131,13 @@ export function TopicPage() {
             </h1>
           </div>
           <div className="flex flex-wrap items-start gap-2">
+            <button
+              type="button"
+              onClick={() => setDialog('import')}
+              className={`${quietButton} min-h-11 px-4 py-2 text-sm`}
+            >
+              Import
+            </button>
             {topicWords.length > 0 && (
               <Link
                 to={paths.reviewTopic(id)}
@@ -196,6 +208,11 @@ export function TopicPage() {
           onSaved={reload}
         />
       )}
+      <ImportDialog
+        open={dialog === 'import'}
+        onClose={() => setDialog(null)}
+        defaultTopicId={isUnsorted ? null : id}
+      />
       {topic && (
         <ShareDialog
           open={dialog === 'share'}

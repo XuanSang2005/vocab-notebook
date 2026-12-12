@@ -119,6 +119,11 @@ class FakeTopicsRepository {
 class FakeWordsRepository {
   constructor(private readonly database: FakeDatabase) {}
 
+  /** `Repository.manager`: WordsService opens its transactions on it (an import). */
+  get manager(): FakeDatabase {
+    return this.database
+  }
+
   create(fields: Partial<Word>): Word {
     return Object.assign(new Word(), fields)
   }
@@ -128,10 +133,14 @@ class FakeWordsRepository {
     order?: { createdAt?: 'ASC' | 'DESC' }
     take?: number
   }): Promise<Word[]> {
-    // Rows are stored oldest first; that is the order when the caller asks for none.
+    // Rows are stored in the order they were inserted; that is the order when the caller asks
+    // for none. Asked for an order, they are sorted by `createdAt` (an import sets its own).
     const copies = this.database.wordRows
       .filter((row) => matchesWhere(row, options?.where))
       .map((row) => this.copy(row))
+    if (options?.order?.createdAt) {
+      copies.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    }
     if (options?.order?.createdAt === 'DESC') copies.reverse()
     return options?.take === undefined ? copies : copies.slice(0, options.take)
   }
@@ -150,18 +159,23 @@ class FakeWordsRepository {
     )
   }
 
-  async save(word: Word): Promise<Word> {
+  /** Saves one word, or a list of words in turn, as TypeORM's `save` does. */
+  async save<T extends Word | Word[]>(words: T): Promise<T> {
+    for (const word of Array.isArray(words) ? words : [words]) this.saveOne(word)
+    return words
+  }
+
+  private saveOne(word: Word): void {
     if (word.id === undefined) {
-      // A new row: the database makes up the id and the creation time.
+      // A new row: the database makes up the id, and the creation time unless one was given.
       word.id = randomUUID()
-      word.createdAt = this.database.nextCreatedAt()
+      word.createdAt ??= this.database.nextCreatedAt()
       this.database.wordRows.push(this.copy(word))
     } else {
       this.database.wordRows = this.database.wordRows.map((row) =>
         row.id === word.id ? this.copy(word) : row,
       )
     }
-    return word
   }
 
   async remove(word: Word): Promise<Word> {
