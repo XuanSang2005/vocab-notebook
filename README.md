@@ -90,13 +90,15 @@ vocab-notebook/
 │       │   │   ├── LandingPage.tsx
 │       │   │   ├── sections/ One file per screen: Hero, WordStory, WordRiver, TagShelf, FinalCall
 │       │   │   └── motion/   Scroll and reveal animation helpers
+│       │   ├── login/        Sign-in page (/login): the form and the animated mascots
 │       │   ├── home/         The word list, shown at /app: search, tag filter, sort
 │       │   ├── word-form/    Add a word (/app/new) and edit one (/app/words/:id/edit)
 │       │   ├── word-detail/  One word (/app/words/:id), with edit and delete
 │       │   └── not-found/    Shown for any unknown address
 │       ├── components/       Used by two or more pages: AppShell (frame around the notebook
 │       │                     pages), NotePaper, Wordmark, styles.ts (shared class names)
-│       ├── api/              words.ts (calls /api/words), useLoad.ts (loading hook)
+│       ├── api/              words.ts (calls /api/words), useLoad.ts (loading hook),
+│       │                     auth.ts (sign-in; a placeholder until the backend has accounts)
 │       ├── hooks/            usePageTitle.ts
 │       ├── types/            Shared TypeScript types (Word, WordInput, limits)
 │       ├── styles/
