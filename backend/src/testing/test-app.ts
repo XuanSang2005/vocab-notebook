@@ -2,9 +2,12 @@ import { type INestApplication, type Provider, ValidationPipe } from '@nestjs/co
 import { APP_GUARD } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
+import { DataSource } from 'typeorm'
 import { AuthService } from '../auth/auth.service'
 import { SessionGuard } from '../auth/session.guard'
 import type { User } from '../auth/user.entity'
+import { LibraryCopyController } from '../library/library-copy.controller'
+import { LibraryCopyService } from '../library/library-copy.service'
 import { LibraryController } from '../library/library.controller'
 import { LibraryService } from '../library/library.service'
 import { Topic } from '../topics/topic.entity'
@@ -64,7 +67,7 @@ export function createTestSession(database: FakeDatabase): TestSession {
 /**
  * Starts the topics, words and library APIs on an empty fake database. They are started
  * together because each needs the others: a word is put in a topic, a topic counts its
- * words, and the library shows the topics that were shared.
+ * words, and the library shows the topics that were shared (and copies them).
  *
  * Requests come from a signed-in user (`session.user`); see TestSession to act as another
  * user or as a signed-out visitor.
@@ -79,14 +82,17 @@ export async function createTestApp(): Promise<{
   const database = new FakeDatabase()
   const session = createTestSession(database)
   const moduleRef = await Test.createTestingModule({
-    controllers: [TopicsController, WordsController, LibraryController],
+    controllers: [TopicsController, WordsController, LibraryController, LibraryCopyController],
     providers: [
       ...session.providers,
       TopicsService,
       WordsService,
       LibraryService,
+      LibraryCopyService,
       { provide: getRepositoryToken(Topic), useValue: database.topics },
       { provide: getRepositoryToken(Word), useValue: database.words },
+      // The fake database stands in for the DataSource: it runs transactions.
+      { provide: DataSource, useValue: database },
     ],
   }).compile()
 

@@ -1,4 +1,4 @@
-import type { TopicColor } from './topic.ts'
+import type { Topic, TopicColor } from './topic.ts'
 
 /** A topic as the library shows it to everyone: what its sharer chose to make public. */
 export interface LibraryTopic {
@@ -35,4 +35,17 @@ export interface LibraryWord {
 /** A shared topic with all its words, newest first. */
 export interface LibraryTopicWithWords extends LibraryTopic {
   words: LibraryWord[]
+}
+
+/** What "Add to my notebook" did with a shared topic (POST /api/library/:id/copy). */
+export interface LibraryCopyReport {
+  /**
+   * The new topic in the reader's notebook, holding the copies. Null when the reader already
+   * had every word: then nothing was made.
+   */
+  topic: Topic | null
+  /** How many words were copied into the new topic. */
+  added: number
+  /** The terms left out because the reader already has a word with that term. */
+  skipped: string[]
 }
