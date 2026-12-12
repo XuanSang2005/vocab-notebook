@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from 'react'
+import type { MasteryMap } from '../../types/mastery.ts'
 import type { Word } from '../../types/word.ts'
 import { primaryButton } from '../styles.ts'
 import {
@@ -9,6 +10,7 @@ import {
   sortWords,
   type Filters,
 } from './filters.ts'
+import { countMastery, masteryOf } from './mastery.ts'
 import { NoMatches } from './States.tsx'
 import { SortToggle, Toolbar } from './Toolbar.tsx'
 import { useFilters } from './useFilters.ts'
@@ -28,18 +30,27 @@ interface WordListProps {
   onAdd: () => void
   /** What to draw when there are no words at all. */
   empty: ReactNode
+  /**
+   * How well each word is known (GET /api/reviews/mastery). While it is undefined (loading,
+   * or failed to load) the list is shown without the level filter and the dots, and a level
+   * in the URL is ignored.
+   */
+  mastery?: MasteryMap
 }
 
 /**
- * A set of words, one per row, that can be searched, filtered by tag and sorted, with the button
- * that adds a word. The search, tag and sort order live in the URL (see `useFilters`).
+ * A set of words, one per row, that can be searched, filtered by tag and by mastery level, and
+ * sorted, with the button that adds a word. The filters and sort order live in the URL (see
+ * `useFilters`).
  */
-export function WordList({ words, onAdd, empty }: WordListProps) {
-  const { filters, setQuery, setTag, setSort, clearFilters } = useFilters()
+export function WordList({ words, onAdd, empty, mastery }: WordListProps) {
+  const { filters: wanted, setQuery, setTag, setMastery, setSort, clearFilters } = useFilters()
   const searchInput = useRef<HTMLInputElement>(null)
 
+  // A level can only narrow the list once the levels are known.
+  const filters: Filters = mastery ? wanted : { ...wanted, mastery: null }
   const hasWords = words.length > 0
-  const shownWords = sortWords(filterWords(words, filters), filters.sort)
+  const shownWords = sortWords(filterWords(words, filters, mastery), filters.sort)
 
   function clearFiltersAndFocusSearch() {
     clearFilters()
@@ -56,6 +67,8 @@ export function WordList({ words, onAdd, empty }: WordListProps) {
           totalWords={words.length}
           onQueryChange={setQuery}
           onTagChange={setTag}
+          masteryCounts={mastery && countMastery(words, mastery)}
+          onMasteryChange={setMastery}
           searchInputRef={searchInput}
         />
       )}
@@ -96,7 +109,7 @@ export function WordList({ words, onAdd, empty }: WordListProps) {
       ) : (
         <WordRows>
           {shownWords.map((word) => (
-            <WordRow key={word.id} word={word} />
+            <WordRow key={word.id} word={word} mastery={mastery && masteryOf(mastery, word.id)} />
           ))}
         </WordRows>
       )}

@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common'
 import { CurrentUser } from '../auth/session.decorators'
 import type { User } from '../auth/user.entity'
-import { DueQueryDto, ReviewQueryDto } from './dto/review-query.dto'
+import { DueQueryDto, MasteryQueryDto, ReviewQueryDto } from './dto/review-query.dto'
 import { RecordAnswersDto } from './dto/record-answers.dto'
 import { ReviewsService } from './reviews.service'
-import type { DueItem, ReviewResult, ReviewSummary } from './reviews.types'
+import type { DueItem, MasteryMap, ReviewResult, ReviewSummary } from './reviews.types'
 
 /**
  * The HTTP routes for spaced repetition. Queries and bodies are checked against the DTO
@@ -28,6 +28,15 @@ export class ReviewsController {
   @Get('summary')
   summary(@CurrentUser() user: User, @Query() query: ReviewQueryDto): Promise<ReviewSummary> {
     return this.reviewsService.summary(user.id, query)
+  }
+
+  /**
+   * GET /api/reviews/mastery?topic=<id|unsorted>: how well each word is known (new, learning,
+   * familiar, mastered), with its due time and lapses, keyed by the word's id.
+   */
+  @Get('mastery')
+  mastery(@CurrentUser() user: User, @Query() query: MasteryQueryDto): Promise<MasteryMap> {
+    return this.reviewsService.mastery(user.id, query)
   }
 
   /**

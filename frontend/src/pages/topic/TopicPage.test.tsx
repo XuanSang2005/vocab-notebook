@@ -2,9 +2,11 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reviewsApi } from '../../api/reviews.ts'
 import { topicsApi } from '../../api/topics.ts'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import { NewWordProvider } from '../../components/NewWordProvider.tsx'
+import type { MasteryMap } from '../../types/mastery.ts'
 import type { Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { TopicPage } from './TopicPage.tsx'
@@ -27,12 +29,17 @@ vi.mock('../../api/topics.ts', () => ({
   },
 }))
 
+vi.mock('../../api/reviews.ts', () => ({
+  reviewsApi: { mastery: vi.fn() },
+}))
+
 const listWords = vi.mocked(wordsApi.list)
 const createWord = vi.mocked(wordsApi.create)
 const listTopics = vi.mocked(topicsApi.list)
 const removeTopic = vi.mocked(topicsApi.remove)
 const shareTopic = vi.mocked(topicsApi.share)
 const unshareTopic = vi.mocked(topicsApi.unshare)
+const getMastery = vi.mocked(reviewsApi.mastery)
 
 /** The topic every test word belongs to, and a second one to tell them apart. */
 const TRIPS: Topic = {
@@ -90,6 +97,24 @@ const WORDS: Word[] = [
   },
 ]
 
+const DAY = 24 * 60 * 60 * 1000
+
+/**
+ * How well the words are known: layover is familiar, Giddy mastered, and wanderlust is not in
+ * the map at all, so it counts as new. Due times are a little past a whole number of days, so
+ * "in 4 days" does not depend on how long the test takes.
+ */
+function masteryMap(): MasteryMap {
+  return {
+    w3: {
+      level: 'familiar',
+      due: new Date(Date.now() + 4 * DAY + 60_000).toISOString(),
+      lapses: 0,
+    },
+    w2: { level: 'mastered', due: new Date(Date.now() + 40 * DAY).toISOString(), lapses: 1 },
+  }
+}
+
 /**
  * Stands in for the browser around the page: shows the current query string, so tests can
  * check what the page wrote to the URL, and has a Back button.
@@ -145,8 +170,10 @@ beforeEach(() => {
   removeTopic.mockReset()
   shareTopic.mockReset()
   unshareTopic.mockReset()
+  getMastery.mockReset()
   listWords.mockResolvedValue(WORDS)
   listTopics.mockResolvedValue([TRIPS, WORK])
+  getMastery.mockResolvedValue(masteryMap())
 })
 
 describe('TopicPage', () => {
@@ -421,6 +448,116 @@ describe('TopicPage', () => {
       'true',
     )
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+  })
+
+  describe('how well each word is known', () => {
+    /** The group of level buttons, once the mastery map has loaded. */
+    function levelFilter() {
+      return screen.getByRole('group', { name: 'Filter by how well you know them' })
+    }
+
+    it("asks for this topic's mastery, or for the unsorted words'", async () => {
+      renderAt(PAGE)
+      await waitForList()
+      expect(getMastery).toHaveBeenCalledWith('t1')
+
+      listWords.mockResolvedValue([{ ...WORDS[0]!, topicId: null }])
+      renderAt('/app/topics/unsorted')
+      await screen.findAllByRole('heading', { level: 2, name: 'layover' })
+      expect(getMastery).toHaveBeenLastCalledWith('unsorted')
+    })
+
+    it('shows the words at once, then a quiet indicator and the level filter once loaded', async () => {
+      let resolve: (map: MasteryMap) => void = () => {}
+      getMastery.mockReturnValue(new Promise((done) => (resolve = done)))
+      renderAt(PAGE)
+      await waitForList()
+
+      expect(shownTerms()).toEqual(['layover', 'Giddy', 'wanderlust'])
+      expect(screen.queryByRole('group', { name: /how well/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('img', { name: /due|reviewed/ })).not.toBeInTheDocument()
+
+      resolve(masteryMap())
+
+      const filter = within(await screen.findByRole('group', { name: /how well/ }))
+      expect(filter.getByRole('button', { name: 'Any level 3 words' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(filter.getByRole('button', { name: 'New 1 word' })).toBeInTheDocument()
+      expect(filter.getByRole('button', { name: 'Learning 0 words' })).toBeInTheDocument()
+      expect(filter.getByRole('button', { name: 'Familiar 1 word' })).toBeInTheDocument()
+      expect(filter.getByRole('button', { name: 'Mastered 1 word' })).toBeInTheDocument()
+
+      const row = (term: string) => within(screen.getByRole('link', { name: term }).closest('li')!)
+      const familiar = row('layover').getByRole('img', { name: 'Familiar — due in 4 days' })
+      expect(familiar).toHaveAttribute('title', 'Familiar — due in 4 days')
+      expect(
+        row('Giddy').getByRole('img', { name: 'Mastered — due in 1 month, forgotten once' }),
+      ).toBeInTheDocument()
+      expect(
+        row('wanderlust').getByRole('img', { name: 'New — not reviewed yet' }),
+      ).toBeInTheDocument()
+    })
+
+    it('filters by level, kept in the URL, together with the tag and the search', async () => {
+      const user = userEvent.setup()
+      renderAt(PAGE)
+      await screen.findByRole('group', { name: /how well/ })
+
+      await user.click(within(levelFilter()).getByRole('button', { name: /^Mastered/ }))
+      expect(shownTerms()).toEqual(['Giddy'])
+      expect(screen.getByTestId('query-string')).toHaveTextContent('?mastery=mastered')
+      expect(screen.getByRole('status')).toHaveTextContent('1 of 3 words')
+
+      await user.click(within(levelFilter()).getByRole('button', { name: /^New/ }))
+      expect(shownTerms()).toEqual(['wanderlust'])
+
+      // The level and the tag narrow the list together.
+      await user.click(screen.getByRole('button', { name: /#feelings/ }))
+      expect(shownTerms()).toEqual(['wanderlust'])
+      await user.click(screen.getByRole('button', { name: /#travel/ }))
+      expect(shownTerms()).toEqual(['wanderlust'])
+
+      await user.type(screen.getByRole('searchbox'), 'doha')
+      expect(screen.getByText('Nothing matches “doha” among new words tagged #travel.'))
+      await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+      expect(shownTerms()).toHaveLength(3)
+      expect(within(levelFilter()).getByRole('button', { name: /^Any level/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      expect(screen.getByTestId('query-string')).toBeEmptyDOMElement()
+    })
+
+    it('opens a link such as ?mastery=familiar already filtered', async () => {
+      renderAt(`${PAGE}?mastery=familiar`)
+      await screen.findByRole('group', { name: /how well/ })
+      expect(shownTerms()).toEqual(['layover'])
+      expect(within(levelFilter()).getByRole('button', { name: /^Familiar/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+
+    it('says which level left the list empty', async () => {
+      renderAt(`${PAGE}?mastery=learning&tag=travel`)
+      expect(
+        await screen.findByText('No words you are learning are tagged #travel.'),
+      ).toBeInTheDocument()
+    })
+
+    it('hides the filter and the indicators when the mastery does not load, and shows every word', async () => {
+      getMastery.mockRejectedValue(new ApiError(500, 'Something went wrong on our side.'))
+      renderAt(`${PAGE}?mastery=mastered`)
+      await waitForList()
+
+      expect(shownTerms()).toEqual(['layover', 'Giddy', 'wanderlust'])
+      expect(screen.getByRole('status')).toHaveTextContent('3 words, newest first')
+      expect(screen.queryByRole('group', { name: /how well/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('img', { name: /due|reviewed/ })).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
   })
 
   describe('adding a word', () => {

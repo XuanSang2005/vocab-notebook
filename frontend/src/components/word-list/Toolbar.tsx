@@ -1,6 +1,8 @@
 import { useState, type RefObject } from 'react'
+import { MASTERY_LABELS, MASTERY_LEVELS, type MasteryLevel } from '../../types/mastery.ts'
 import { field } from '../styles.ts'
 import { countLabel, type Filters, type SortOrder, type TagCount } from './filters.ts'
+import { DotsGlyph } from './MasteryDots.tsx'
 
 interface ToolbarProps {
   filters: Filters
@@ -10,13 +12,20 @@ interface ToolbarProps {
   totalWords: number
   onQueryChange: (query: string) => void
   onTagChange: (tag: string | null) => void
+  /**
+   * How many words are at each mastery level. Left out (not loaded yet, or failed to load),
+   * the level filter is not shown.
+   */
+  masteryCounts?: Record<MasteryLevel, number>
+  onMasteryChange: (mastery: MasteryLevel | null) => void
   /** Lets the page move the keyboard focus to the search box. */
   searchInputRef: RefObject<HTMLInputElement | null>
 }
 
 /**
- * The controls above the list: the search box alone on the first row, the tag chips under it.
- * The sort order sits lower down, beside the count of words shown (see HomePage).
+ * The controls above the list: the search box alone on the first row, the tag chips under it,
+ * then the mastery levels. The sort order sits lower down, beside the count of words shown
+ * (see WordList).
  */
 export function Toolbar({
   filters,
@@ -24,6 +33,8 @@ export function Toolbar({
   totalWords,
   onQueryChange,
   onTagChange,
+  masteryCounts,
+  onMasteryChange,
   searchInputRef,
 }: ToolbarProps) {
   return (
@@ -36,6 +47,14 @@ export function Toolbar({
           tagCounts={tagCounts}
           totalWords={totalWords}
           onChange={onTagChange}
+        />
+      )}
+      {masteryCounts && (
+        <MasteryFilter
+          activeLevel={filters.mastery}
+          counts={masteryCounts}
+          totalWords={totalWords}
+          onChange={onMasteryChange}
         />
       )}
     </div>
@@ -231,5 +250,61 @@ function FilterChip({ label, count, selected, onClick }: FilterChipProps) {
         <span className="sr-only">{countLabel(count)}</span>
       </span>
     </button>
+  )
+}
+
+interface MasteryFilterProps {
+  activeLevel: MasteryLevel | null
+  counts: Record<MasteryLevel, number>
+  totalWords: number
+  onChange: (mastery: MasteryLevel | null) => void
+}
+
+/**
+ * One button per mastery level, each with its dots and its number of words, in a quiet
+ * segmented bar so it does not compete with the tag chips. "Any level" shows every word.
+ */
+function MasteryFilter({ activeLevel, counts, totalWords, onChange }: MasteryFilterProps) {
+  const options: { level: MasteryLevel | null; label: string; count: number }[] = [
+    { level: null, label: 'Any level', count: totalWords },
+    ...MASTERY_LEVELS.map((level) => ({
+      level,
+      label: MASTERY_LABELS[level],
+      count: counts[level],
+    })),
+  ]
+
+  return (
+    // Like the tag chips, one row that scrolls sideways on a phone.
+    <div className="relative -mx-4 -mb-4 flex [scrollbar-width:none] overflow-x-auto px-4 pt-1 pb-5 sm:mx-0 sm:mb-0 sm:p-0">
+      <div
+        role="group"
+        aria-label="Filter by how well you know them"
+        className="inline-flex shrink-0 rounded-full bg-white p-0.5 ring-1 ring-ink/15"
+      >
+        {options.map(({ level, label, count }) => {
+          const selected = level === activeLevel
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={selected}
+              // Pressing the active level again switches it off, like a tag chip.
+              onClick={() => onChange(selected ? null : level)}
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape ${
+                selected ? 'bg-lilac text-ink' : 'text-ink-soft hover:text-ink'
+              }`}
+            >
+              {level !== null && <DotsGlyph level={level} />}
+              <span>{label}</span>{' '}
+              <span className="font-normal text-ink-soft">
+                <span aria-hidden>{count}</span>
+                <span className="sr-only">{countLabel(count)}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
   )
 }

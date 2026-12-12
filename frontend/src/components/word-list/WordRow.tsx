@@ -2,8 +2,10 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { paths } from '../../routes.ts'
 import { SpeakButton } from '../SpeakButton.tsx'
+import type { WordMastery } from '../../types/mastery.ts'
 import type { Word } from '../../types/word.ts'
 import { partOfSpeechLabel, partOfSpeechShort } from '../word-form/partOfSpeech.ts'
+import { MasteryDots } from './MasteryDots.tsx'
 
 /**
  * The columns of the list on a wide screen: term, meaning, example and a narrow one for the
@@ -37,6 +39,8 @@ interface WordRowProps {
   topicName?: string
   /** The topic's colour as a background class, for the dot beside the topic name. */
   tone?: string
+  /** How well the word is known, drawn as dots after the term. Left out, nothing is drawn. */
+  mastery?: WordMastery
 }
 
 /**
@@ -48,7 +52,7 @@ interface WordRowProps {
  * row, so the row is clicked as one. The speaker is not inside the link (a button in a link is
  * invalid, and would be read as part of the link's name): it sits above the overlay instead.
  */
-export function WordRow({ word, topicName, tone = 'bg-white' }: WordRowProps) {
+export function WordRow({ word, topicName, tone = 'bg-white', mastery }: WordRowProps) {
   return (
     <li
       className={`group relative flex flex-col gap-y-1 px-5 py-3.5 transition-colors duration-200 before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:origin-center before:scale-y-0 before:rounded-r-full before:bg-grape before:transition-[scale] before:duration-200 before:ease-soft hover:bg-lilac/25 hover:before:scale-y-100 has-[a:focus-visible]:bg-lilac/25 has-[a:focus-visible]:before:scale-y-100 md:items-center md:py-4 ${wordColumns}`}
@@ -81,6 +85,8 @@ export function WordRow({ word, topicName, tone = 'bg-white' }: WordRowProps) {
           {/* Hears the word without leaving the list: above the link's overlay, so the
               click is its own. */}
           <SpeakButton text={word.term} className="relative z-10 -my-1" />
+          {/* Above the overlay too, so its tooltip ("Familiar — due in 4 days") shows. */}
+          {mastery && <MasteryDots mastery={mastery} className="relative z-10 -my-2" />}
         </div>
         {word.tags.length > 0 && (
           // One line of tags: those that do not fit are cut off, not wrapped.

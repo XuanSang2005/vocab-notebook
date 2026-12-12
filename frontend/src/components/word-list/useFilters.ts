@@ -1,8 +1,16 @@
 import { useSearchParams } from 'react-router'
+import { MASTERY_LEVELS, type MasteryLevel } from '../../types/mastery.ts'
 import type { Filters, SortOrder } from './filters.ts'
 
+/** The mastery level in the URL, or null when there is none or it is not a level. */
+function parseMastery(value: string | null): MasteryLevel | null {
+  const level = value?.toLowerCase()
+  return MASTERY_LEVELS.find((candidate) => candidate === level) ?? null
+}
+
 /**
- * The search text, tag and sort order, kept in the URL query string as `q`, `tag` and `sort`.
+ * The search text, tag, mastery level and sort order, kept in the URL query string as `q`,
+ * `tag`, `mastery` and `sort`.
  *
  * Keeping them in the URL (and not in component state) means a link such as `/app?tag=travel`
  * opens the notebook already filtered, and coming back from a word shows the same view again.
@@ -15,6 +23,7 @@ export function useFilters() {
     query: searchParams.get('q') ?? '',
     // Tags are stored in lower case, so a hand-typed `?tag=Travel` still works.
     tag: searchParams.get('tag')?.toLowerCase() || null,
+    mastery: parseMastery(searchParams.get('mastery')),
     sort: searchParams.get('sort') === 'az' ? 'az' : 'newest',
   }
 
@@ -25,9 +34,11 @@ export function useFilters() {
       const params = new URLSearchParams(current)
       params.delete('q')
       params.delete('tag')
+      params.delete('mastery')
       params.delete('sort')
       if (next.query !== '') params.set('q', next.query)
       if (next.tag !== null) params.set('tag', next.tag)
+      if (next.mastery !== null) params.set('mastery', next.mastery)
       if (next.sort !== 'newest') params.set('sort', next.sort)
       return params
     }, options)
@@ -39,8 +50,12 @@ export function useFilters() {
     setQuery: (query: string) => write({ ...filters, query }, { replace: true }),
     /** Adds a history entry, so Back returns to the tag that was shown before. */
     setTag: (tag: string | null) => write({ ...filters, tag }, { replace: false }),
+    /** Adds a history entry, like `setTag`. */
+    setMastery: (mastery: MasteryLevel | null) =>
+      write({ ...filters, mastery }, { replace: false }),
     setSort: (sort: SortOrder) => write({ ...filters, sort }, { replace: true }),
-    /** Removes the search and the tag. The sort order is a preference, so it stays. */
-    clearFilters: () => write({ ...filters, query: '', tag: null }, { replace: false }),
+    /** Removes the search, the tag and the level. The sort order is a preference, so it stays. */
+    clearFilters: () =>
+      write({ ...filters, query: '', tag: null, mastery: null }, { replace: false }),
   }
 }

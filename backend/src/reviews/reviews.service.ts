@@ -1,15 +1,16 @@
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { State } from 'ts-fsrs'
-import { DataSource, In, MoreThanOrEqual, type Repository } from 'typeorm'
+import { DataSource, In, IsNull, MoreThanOrEqual, type Repository } from 'typeorm'
 import { Word } from '../words/word.entity'
-import type { DueQueryDto, ReviewQueryDto } from './dto/review-query.dto'
+import type { DueQueryDto, MasteryQueryDto, ReviewQueryDto } from './dto/review-query.dto'
 import type { QuizAnswerDto, RecordAnswersDto } from './dto/record-answers.dto'
 import { ReviewCard } from './review-card.entity'
 import { ReviewLog } from './review-log.entity'
+import { masteryLevel, UNSORTED } from './mastery'
 import { ReviewClock, type ReviewCardFields, ReviewScheduler } from './review-scheduler'
 import { ratingFor, REVIEW_LIMITS, REVIEW_MESSAGES, stateName } from './reviews.rules'
-import type { DueItem, ReviewResult, ReviewSummary } from './reviews.types'
+import type { DueItem, MasteryMap, ReviewResult, ReviewSummary } from './reviews.types'
 
 /** A word with its review card, or null when it was never reviewed. */
 interface DeckEntry {
@@ -98,6 +99,27 @@ export class ReviewsService {
   }
 
   /**
+   * How well each of `userId`'s words is known (see mastery.ts), keyed by the word's id:
+   * every word of the topic, of no topic (`unsorted`), or of the whole notebook. A word never
+   * reviewed is in it too, as `new`. Reads the words and their cards once each, whatever the
+   * number of words.
+   */
+  async mastery(userId: string, query: MasteryQueryDto): Promise<MasteryMap> {
+    const topicId = query.topic === UNSORTED ? null : query.topic
+    const deck = await this.loadDeck(this.words, this.cards, userId, topicId)
+
+    const map: MasteryMap = {}
+    for (const { word, card } of deck) {
+      map[word.id] = {
+        level: masteryLevel(card),
+        due: card?.due ?? null,
+        lapses: card?.lapses ?? 0,
+      }
+    }
+    return map
+  }
+
+  /**
    * Applies FSRS to every answer and saves the cards and the history in one transaction:
    * either all of it is saved or none.
    *
@@ -172,15 +194,18 @@ export class ReviewsService {
   // cards and logs are only ever read for word ids that came from them.
   // ---------------------------------------------------------------------------------------
 
-  /** `userId`'s words (of one topic, or all), oldest first, each with its card or null. */
+  /**
+   * `userId`'s words, oldest first, each with its card or null: the words of one topic
+   * (`topicId`), of no topic (null), or all of them (undefined).
+   */
   private async loadDeck(
     words: Repository<Word>,
     cards: Repository<ReviewCard>,
     userId: string,
-    topicId: string | undefined,
+    topicId: string | null | undefined,
   ): Promise<DeckEntry[]> {
     const found = await words.find({
-      where: topicId === undefined ? { userId } : { userId, topicId },
+      where: { userId, topicId: topicId === null ? IsNull() : topicId },
       order: { createdAt: 'ASC' },
     })
     const byWord = new Map<string, ReviewCard>()

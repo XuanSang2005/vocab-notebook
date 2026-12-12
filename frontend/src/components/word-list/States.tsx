@@ -2,6 +2,7 @@ import { NotePaper } from '../NotePaper.tsx'
 import { primaryButton, quietButton } from '../styles.ts'
 import type { Filters } from './filters.ts'
 import { CardGrid } from './CardGrid.tsx'
+import { MASTERY_PHRASES } from './mastery.ts'
 
 /** How many placeholder cards to draw: two rows on a wide screen. */
 const SKELETON_CARDS = [0, 1, 2, 3, 4, 5]
@@ -72,10 +73,15 @@ export function FailedState({
 }
 
 /** Says in one sentence which filters left the list empty. */
-function describeFilters({ query, tag }: Filters): string {
+function describeFilters({ query, tag, mastery }: Filters): string {
   const search = query.trim()
+  const level = mastery === null ? null : MASTERY_PHRASES[mastery]
+  const tagged = tag === null ? '' : ` tagged #${tag}`
+
+  if (search !== '' && level !== null) return `Nothing matches “${search}” among ${level}${tagged}.`
   if (search !== '' && tag !== null) return `Nothing matches “${search}” in #${tag}.`
   if (search !== '') return `Nothing matches “${search}”.`
+  if (level !== null) return tag === null ? `No ${level} here.` : `No ${level} are${tagged}.`
   return `No words are tagged #${tag}.`
 }
 
@@ -84,7 +90,7 @@ interface NoMatchesProps {
   onClear: () => void
 }
 
-/** Shown when the notebook has words but the search and tag hide all of them. */
+/** Shown when the notebook has words but the search, tag and level hide all of them. */
 export function NoMatches({ filters, onClear }: NoMatchesProps) {
   return (
     <section className="rounded-3xl border border-dashed border-ink/25 px-6 py-10 text-center">

@@ -97,6 +97,7 @@ export const REVIEW_LIMITS = {
 
 export const REVIEW_MESSAGES = {
   topicNotUuid: 'Topic must be a topic id.',
+  topicNotUuidOrUnsorted: 'Topic must be a topic id or "unsorted".',
   limitNotWhole: `Limit must be a whole number from 1 to ${REVIEW_LIMITS.dueMax}.`,
   answersNotList: 'Answers must be a list.',
   answersEmpty: 'Send at least one answer.',

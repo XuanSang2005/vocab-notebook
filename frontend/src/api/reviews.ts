@@ -1,4 +1,5 @@
 import type { DueItem, QuizAnswer, ReviewResult, ReviewSummary } from '../types/review.ts'
+import type { MasteryMap } from '../types/mastery.ts'
 import { json, request } from './http.ts'
 
 /** `?topic=…&limit=…`, leaving out what is not given; empty when nothing is. */
@@ -23,6 +24,12 @@ export const reviewsApi = {
 
   /** Counts for one topic, or for every word when `topic` is left out. */
   summary: (topic?: string) => request<ReviewSummary>(`/api/reviews/summary${query({ topic })}`),
+
+  /**
+   * How well each word is known (new, learning, familiar, mastered), keyed by the word's id.
+   * `topic` is a topic's id, or `unsorted` for the words without a topic; left out, every word.
+   */
+  mastery: (topic?: string) => request<MasteryMap>(`/api/reviews/mastery${query({ topic })}`),
 
   /**
    * Saves answers (1 to 200) and answers with when each word comes back. Rejects with status

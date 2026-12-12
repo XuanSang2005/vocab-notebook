@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer'
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator'
+import { IsInt, IsOptional, IsUUID, Max, Min, ValidateIf } from 'class-validator'
 import { REVIEW_LIMITS, REVIEW_MESSAGES } from '../reviews.rules'
+import { UNSORTED } from '../mastery'
 
 /**
  * The query of GET /api/reviews/summary: `?topic=<id>` counts only that topic's words.
@@ -23,4 +24,16 @@ export class DueQueryDto extends ReviewQueryDto {
   @IsInt({ message: REVIEW_MESSAGES.limitNotWhole })
   @IsOptional()
   limit?: number
+}
+
+/**
+ * The query of GET /api/reviews/mastery: `?topic=<id>` gives only that topic's words, and
+ * `?topic=unsorted` only the words without a topic. Left out, every word is given.
+ */
+export class MasteryQueryDto {
+  @IsUUID('all', { message: REVIEW_MESSAGES.topicNotUuidOrUnsorted })
+  // "unsorted" is not an id, so the id check is skipped for it.
+  @ValidateIf((query: MasteryQueryDto) => query.topic !== UNSORTED)
+  @IsOptional()
+  topic?: string
 }

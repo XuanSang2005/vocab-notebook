@@ -1,4 +1,5 @@
 import type { Word } from '../words/word.entity'
+import type { MasteryLevel } from './mastery'
 import type { ReviewStateName } from './reviews.rules'
 
 /**
@@ -41,3 +42,15 @@ export interface ReviewResult {
   due: Date
   state: ReviewStateName
 }
+
+/** How well one word is known, as GET /api/reviews/mastery gives it. */
+export interface WordMastery {
+  level: MasteryLevel
+  /** When the word is due; null for a word that was never reviewed ("new"). */
+  due: Date | null
+  /** How many times it was forgotten after it had been learned. */
+  lapses: number
+}
+
+/** GET /api/reviews/mastery: each word's mastery, keyed by the word's id. */
+export type MasteryMap = Record<string, WordMastery>

@@ -348,6 +348,74 @@ describe('reviews API', () => {
     })
   })
 
+  describe('GET /reviews/mastery', () => {
+    async function mastery(query = ''): Promise<request.Response> {
+      const response = await request(app.getHttpServer()).get(`/reviews/mastery${query}`)
+      expect(response.status).toBe(200)
+      return response
+    }
+
+    it('is empty when there are no words', async () => {
+      expect((await mastery()).body).toEqual({})
+    })
+
+    it("gives every word's level, due time and lapses, keyed by the word's id", async () => {
+      const fresh = await addWord('fresh')
+      const learning = await addWord('learning')
+      const familiar = await addWord('familiar')
+      const mastered = await addWord('mastered')
+      const inLearning = new Date(now.getTime() + 10 * MINUTE)
+      const inFourDays = new Date(now.getTime() + 4 * DAY)
+      const inMonth = new Date(now.getTime() + 30 * DAY)
+      addCard(learning, inLearning, { state: State.Relearning, stability: 3, lapses: 2 })
+      addCard(familiar, inFourDays, { state: State.Review, stability: 4, lapses: 0 })
+      addCard(mastered, inMonth, { state: State.Review, stability: 30, lapses: 1 })
+
+      expect((await mastery()).body).toEqual({
+        [fresh.id]: { level: 'new', due: null, lapses: 0 },
+        [learning.id]: { level: 'learning', due: inLearning.toISOString(), lapses: 2 },
+        [familiar.id]: { level: 'familiar', due: inFourDays.toISOString(), lapses: 0 },
+        [mastered.id]: { level: 'mastered', due: inMonth.toISOString(), lapses: 1 },
+      })
+    })
+
+    it("gives only the topic's words when a topic is asked for", async () => {
+      const travel = randomUUID()
+      const tram = await addWord('tram', travel)
+      const visa = await addWord('visa', travel)
+      await addWord('bread', randomUUID())
+      await addWord('no-topic')
+      addCard(tram, new Date(now.getTime() + DAY), { stability: 40 })
+
+      const body = (await mastery(`?topic=${travel}`)).body
+      expect(Object.keys(body).toSorted()).toEqual([tram.id, visa.id].toSorted())
+      expect(body[tram.id].level).toBe('mastered')
+      expect((await mastery(`?topic=${MISSING_ID}`)).body).toEqual({})
+    })
+
+    it('gives the words without a topic for ?topic=unsorted', async () => {
+      await addWord('tram', randomUUID())
+      const loose = await addWord('loose')
+
+      expect((await mastery('?topic=unsorted')).body).toEqual({
+        [loose.id]: { level: 'new', due: null, lapses: 0 },
+      })
+    })
+
+    it('follows the answers: a new word answered right is no longer new', async () => {
+      const word = await addWord('apple')
+      await postAnswers([{ wordId: word.id, kind: 'choose-term', correct: true }])
+
+      expect((await mastery()).body[word.id].level).toBe('learning')
+    })
+
+    it('answers 400 when the topic is neither an id nor "unsorted"', async () => {
+      const response = await request(app.getHttpServer()).get('/reviews/mastery?topic=travel')
+      expect(response.status).toBe(400)
+      expect(response.body.message).toEqual([REVIEW_MESSAGES.topicNotUuidOrUnsorted])
+    })
+  })
+
   describe('POST /reviews', () => {
     it("creates a new word's card and writes a log", async () => {
       const word = await addWord('apple')
@@ -603,6 +671,18 @@ describe('reviews API', () => {
       })
     })
 
+    it("leaves another user's words out of the mastery map", async () => {
+      const travel = randomUUID()
+      await addBobsWords(travel)
+      await addBobsWords()
+      const mine = await addWord('mine', travel)
+
+      for (const query of ['', `?topic=${travel}`, '?topic=unsorted']) {
+        const response = await request(app.getHttpServer()).get(`/reviews/mastery${query}`)
+        expect(Object.keys(response.body)).toEqual(query === '?topic=unsorted' ? [] : [mine.id])
+      }
+    })
+
     it("answers 404 for another user's word and saves nothing", async () => {
       const [bobsWord] = await addBobsWords()
       const mine = await addWord('mine')
@@ -630,6 +710,7 @@ describe('reviews API', () => {
     it.each([
       ['GET /reviews/due', () => request(app.getHttpServer()).get('/reviews/due')],
       ['GET /reviews/summary', () => request(app.getHttpServer()).get('/reviews/summary')],
+      ['GET /reviews/mastery', () => request(app.getHttpServer()).get('/reviews/mastery')],
     ])('gets 401 from %s', async (_route, send) => {
       const response = await send()
       expect(response.status).toBe(401)

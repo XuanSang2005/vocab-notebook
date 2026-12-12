@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../../api/http.ts'
+import { reviewsApi } from '../../api/reviews.ts'
 import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
@@ -20,8 +21,8 @@ import { ShareDialog } from './ShareDialog.tsx'
 const UNSORTED = 'unsorted'
 
 /**
- * One topic, at /app/topics/:id: its name on a coloured band, then its words as cards that
- * can be searched, filtered by tag and sorted. /app/topics/unsorted shows the words that
+ * One topic, at /app/topics/:id: its name on a coloured band, then its words as rows that
+ * can be searched, filtered by tag and by how well they are known, and sorted. /app/topics/unsorted shows the words that
  * have no topic. A topic with words can be shared in the library from here.
  *
  * Its "New word" buttons open the top bar's pop-up (see AppShell), starting on this topic; a
@@ -32,6 +33,9 @@ export function TopicPage() {
   const isUnsorted = id === UNSORTED
   const wordsLoad = useLoad('words', () => wordsApi.list())
   const topicsLoad = useLoad('topics', () => topicsApi.list())
+  // How well each word is known. Never waited for: the list shows without it, and gets its
+  // level filter and dots when it arrives. If it fails, they are simply left out.
+  const masteryLoad = useLoad(`mastery:${id}`, () => reviewsApi.mastery(id))
   /** Which pop-up is open, if any. */
   const [dialog, setDialog] = useState<'topic' | 'share' | null>(null)
   const openNewWord = useNewWord()
@@ -44,6 +48,7 @@ export function TopicPage() {
   const reload = () => {
     wordsLoad.reload()
     topicsLoad.reload()
+    masteryLoad.reload()
   }
   // A word saved from the pop-up may belong here, and changes the topics' word counts.
   useWordSaved(reload)
@@ -167,6 +172,7 @@ export function TopicPage() {
 
       <WordList
         words={topicWords}
+        mastery={masteryLoad.data}
         onAdd={addWord}
         empty={
           <section className="rounded-3xl border border-dashed border-ink/20 px-6 py-12 text-center">
