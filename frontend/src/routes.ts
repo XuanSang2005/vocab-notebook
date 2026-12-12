@@ -14,6 +14,8 @@ export const paths = {
   review: '/app/review',
   /** A test on one topic's words. `id` is a topic's id, or `unsorted`. */
   reviewTopic: (id: string) => `/app/review?topic=${encodeURIComponent(id)}`,
+  /** The learner's statistics: reviews per day, right answers, where the words stand. */
+  stats: '/app/stats',
   /** The topics that were shared, for anyone to read. */
   library: '/app/library',
   /** One shared topic, read-only. `id` is the topic's id. */

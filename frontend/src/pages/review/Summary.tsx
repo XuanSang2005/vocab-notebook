@@ -6,6 +6,7 @@ import { countLabel } from '../../components/word-list/filters.ts'
 import { paths } from '../../routes.ts'
 import { timeUntil, type ReviewResult } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
+import { GoalNote } from './GoalNote.tsx'
 import { sheetFrame } from './QuestionCard.tsx'
 
 interface SummaryProps {
@@ -45,7 +46,7 @@ function comebackSpan(dues: string[], now: number = Date.now()): string | null {
 /**
  * Shown when every word has been answered correctly: how many were right the first time, the words
  * that were not (each a link to its page, with when it comes back), when the others come
- * back, and the ways to go on.
+ * back, today's progress towards the daily goal, and the ways to go on.
  */
 export function Summary({
   total,
@@ -127,6 +128,9 @@ export function Summary({
               ? `This word comes back ${othersBack}.`
               : `${missed.length === 0 ? 'They come' : others.length === 1 ? 'The other one comes' : 'The others come'} back ${othersBack}.`)}
       </p>
+
+      {/* Today's count includes this review only once its answers are saved. */}
+      {!saving && <GoalNote />}
 
       <div className="mt-7 flex flex-wrap gap-3">
         {missed.length > 0 && (

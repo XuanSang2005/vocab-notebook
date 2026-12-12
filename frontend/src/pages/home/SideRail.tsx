@@ -6,6 +6,7 @@ import { paths } from '../../routes.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { DueToday } from './DueToday.tsx'
+import { GoalPanel } from './GoalPanel.tsx'
 
 /** How many of the newest words are listed. */
 const RECENT_SIZE = 5
@@ -17,8 +18,8 @@ interface SideRailProps {
 }
 
 /**
- * The column beside the topics: what is due for review today, a quick-recall card that
- * quizzes one word at a time, and the words added most recently.
+ * The column beside the topics: what is due for review today, the daily goal and streak, a
+ * quick-recall card that quizzes one word at a time, and the words added most recently.
  */
 export function SideRail({ words, topics }: SideRailProps) {
   const topicsById = new Map(topics.map((topic) => [topic.id, topic]))
@@ -27,6 +28,8 @@ export function SideRail({ words, topics }: SideRailProps) {
   return (
     <aside aria-label="Practice" className="flex flex-col gap-6">
       <DueToday />
+      {/* A goal means nothing before there is a word to review. */}
+      {words.length > 0 && <GoalPanel />}
       <RecallCard words={words} topicOf={topicOf} />
 
       {words.length > 0 && (

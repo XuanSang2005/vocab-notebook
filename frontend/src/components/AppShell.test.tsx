@@ -72,6 +72,7 @@ function renderAt(path: string) {
           <Route path="/app/topics/:id" element={<TopicPageProbe />} />
           <Route path="/app/words/:id" element={<h1>One word</h1>} />
           <Route path="/app/review" element={<h1>Review</h1>} />
+          <Route path="/app/stats" element={<h1>Statistics</h1>} />
           <Route path="/app/library" element={<h1>Library</h1>} />
           <Route path="/app/library/:id" element={<h1>A shared topic</h1>} />
         </Route>
@@ -127,6 +128,21 @@ describe('AppShell', () => {
     renderAt('/app/review?topic=t1')
     expect(screen.getByRole('link', { name: 'Review' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Topics' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('links to the statistics, and marks them instead of the topics there', () => {
+    renderAt('/app')
+    const nav = screen.getByRole('navigation', { name: 'Notebook' })
+    const stats = screen.getByRole('link', { name: 'Stats' })
+    expect(nav).toContainElement(stats)
+    expect(stats).toHaveAttribute('href', '/app/stats')
+    expect(stats).not.toHaveAttribute('aria-current')
+    cleanup()
+
+    renderAt('/app/stats')
+    expect(screen.getByRole('link', { name: 'Stats' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Topics' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Review' })).not.toHaveAttribute('aria-current')
   })
 
   it('links to the library, and marks it on the library and on a shared topic', () => {

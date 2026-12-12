@@ -29,10 +29,11 @@ export function AppShell() {
   const topicId = topicMatch?.params.id
   const currentTopicId = topicId && paths.topic(topicId) !== paths.unsorted ? topicId : null
 
-  // Which of the three links the page belongs to. Every page that is neither the review nor
-  // part of the library lives under the topics.
-  let section: 'topics' | 'review' | 'library' = 'topics'
+  // Which of the four links the page belongs to. Every page that is not the review, the
+  // statistics or part of the library lives under the topics.
+  let section: 'topics' | 'review' | 'stats' | 'library' = 'topics'
   if (pathname === paths.review) section = 'review'
+  else if (pathname === paths.stats) section = 'stats'
   else if (pathname === paths.library || pathname.startsWith(`${paths.library}/`)) {
     section = 'library'
   }
@@ -52,9 +53,9 @@ export function AppShell() {
         <header className="sticky top-0 z-40 border-b border-ink/10 bg-paper/85 backdrop-blur-xl">
           {/* Three columns; the outer two are equal, so the middle one sits at the true centre.
             As wide as the page below, so the logo and the account line up with its edges.
-            A phone has no room for equal outer columns: there each is as wide as what it
-            holds, and the links sit in the middle of the space between them. */}
-          <div className="mx-auto grid h-[4.5rem] max-w-[100rem] grid-cols-[auto_1fr_auto] items-center gap-3 px-4 sm:grid-cols-[1fr_auto_1fr] sm:px-8">
+            A phone has no room for the four links between the logo and the account: there
+            the links get a row of their own, under the logo and the account. */}
+          <div className="mx-auto grid max-w-[100rem] grid-cols-[auto_1fr] grid-rows-[4.5rem_2.75rem] items-center gap-x-3 px-4 sm:h-[4.5rem] sm:grid-cols-[1fr_auto_1fr] sm:grid-rows-1 sm:px-8">
             <Link
               to={paths.notebook}
               aria-label="Vocab Notebook, your topics"
@@ -71,13 +72,16 @@ export function AppShell() {
 
             <nav
               aria-label="Notebook"
-              className="flex h-full items-stretch justify-self-center sm:gap-6"
+              className="col-span-2 row-start-2 flex h-full items-stretch justify-around justify-self-stretch border-t border-ink/10 sm:col-span-1 sm:row-start-auto sm:gap-6 sm:justify-self-center sm:border-t-0"
             >
               <NavItem to={paths.notebook} current={section === 'topics'}>
                 Topics
               </NavItem>
               <NavItem to={paths.review} current={section === 'review'}>
                 Review
+              </NavItem>
+              <NavItem to={paths.stats} current={section === 'stats'}>
+                Stats
               </NavItem>
               <NavItem to={paths.library} current={section === 'library'}>
                 Library
