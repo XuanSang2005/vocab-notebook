@@ -7,6 +7,19 @@ export interface OpenNewWordOptions {
    * (none outside a topic's page).
    */
   topicId?: string | null
+  /**
+   * What the form starts with, for example a word picked up on another site. Given, the
+   * pop-up starts on a fresh form with these; left out, it keeps what was typed last time.
+   */
+  initial?: NewWordInitial
+  /** Called when this opening of the pop-up is closed, after the saved word (if any) is heard. */
+  onClose?: () => void
+}
+
+/** The fields the "New word" pop-up can start filled in. */
+export interface NewWordInitial {
+  term?: string
+  example?: string
 }
 
 /** What NewWordProvider shares with the pages under it. */

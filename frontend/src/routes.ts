@@ -18,4 +18,11 @@ export const paths = {
   library: '/app/library',
   /** One shared topic, read-only. `id` is the topic's id. */
   libraryTopic: (id: string) => `/app/library/${id}`,
+  /**
+   * Adds a word picked up elsewhere: from the bookmarklet (`term`, `context`, `url`, `title`)
+   * or the Share menu (`text`, `title`, `url`). See pages/capture/capture.ts.
+   */
+  capture: '/app/capture',
+  /** How to set up the bookmarklet that saves words from any web page. */
+  captureSetup: '/app/capture/setup',
 }

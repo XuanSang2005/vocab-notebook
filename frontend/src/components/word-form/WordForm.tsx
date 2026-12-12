@@ -79,6 +79,8 @@ interface WordFormProps {
   topics?: Topic[]
   /** The topic a new word starts in, for example the topic page it is added from. */
   defaultTopicId?: string | null
+  /** What a new word's fields start with, for example a word picked up on another site. */
+  initial?: Partial<WordFormValues>
   /**
    * Called once the word is saved and the "kept" stamp has shown. Without it the form opens
    * the saved word's page.
@@ -112,6 +114,7 @@ export function WordForm({
   word,
   topics = [],
   defaultTopicId = null,
+  initial,
   onSaved,
   onSavedAndNext,
   onCancel,
@@ -122,7 +125,7 @@ export function WordForm({
   const ids = fieldIds(idPrefix)
   const canAddAnother = Boolean(onSavedAndNext) && !word
 
-  const [values, setValues] = useState(() => initialValues(word))
+  const [values, setValues] = useState(() => ({ ...initialValues(word), ...initial }))
   const [tags, setTags] = useState(() => tagField(word?.tags))
   const [topicId, setTopicId] = useState(word ? word.topicId : defaultTopicId)
   // A field's error is shown only after the user has left it, or has tried to save.

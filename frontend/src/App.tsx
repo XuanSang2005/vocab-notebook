@@ -1,6 +1,8 @@
 import { Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell.tsx'
 import { RequireSignIn } from './components/RequireSignIn.tsx'
+import { CapturePage } from './pages/capture/CapturePage.tsx'
+import { CaptureSetupPage } from './pages/capture/CaptureSetupPage.tsx'
 import { HomePage } from './pages/home/HomePage.tsx'
 import { LibraryPage } from './pages/library/LibraryPage.tsx'
 import { LibraryTopicPage } from './pages/library/LibraryTopicPage.tsx'
@@ -30,6 +32,8 @@ export function App() {
           <Route path={paths.word(':id')} element={<WordDetailPage />} />
           <Route path={paths.editWord(':id')} element={<WordFormPage />} />
           <Route path={paths.review} element={<ReviewPage />} />
+          <Route path={paths.capture} element={<CapturePage />} />
+          <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
         </Route>
         <Route path={paths.library} element={<LibraryPage />} />
         <Route path={paths.libraryTopic(':id')} element={<LibraryTopicPage />} />

@@ -68,11 +68,18 @@ export const STATE_COOKIE = 'vn_oauth_state'
 export const NEXT_COOKIE = 'vn_oauth_next'
 
 /**
+ * The longest `next` kept. Long enough for a word picked up on another site
+ * (/app/capture?term=…&context=…&url=…), short enough for the cookie that holds it. The
+ * frontend's safeNextPath (frontend/src/pages/login/socialSignIn.ts) uses the same.
+ */
+export const NEXT_PATH_MAX = 2000
+
+/**
  * `next` when it is a page of the notebook (/app or below), else null. Anything else, such as
  * another site's address, is refused, so a link cannot send a person off the app after a sign-in.
  */
 export function safeNextPath(next: unknown): string | null {
-  if (typeof next !== 'string' || next.length > 500) return null
+  if (typeof next !== 'string' || next.length > NEXT_PATH_MAX) return null
   // No line breaks or other control characters.
   if (Array.from(next).some((character) => character.charCodeAt(0) < 32)) return null
   if (!/^\/app(?:[/?#]|$)/.test(next) || next.includes('\\') || next.includes('//')) return null

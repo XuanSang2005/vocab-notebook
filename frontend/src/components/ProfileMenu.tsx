@@ -6,7 +6,8 @@ import { paths } from '../routes.ts'
 import { quietButton } from './styles.ts'
 
 /**
- * The right end of the top bar: who is signed in, with a small menu to sign out.
+ * The right end of the top bar: who is signed in, with a small menu (saving words from the
+ * web, signing out).
  * Shows a "Sign in" link when nobody is.
  */
 export function ProfileMenu() {
@@ -94,6 +95,26 @@ export function ProfileMenu() {
               )}
             </p>
           </div>
+
+          <Link
+            to={paths.captureSetup}
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="group mt-1.5 flex min-h-11 w-full items-center gap-3 rounded-2xl px-3 text-left text-[0.95rem] font-medium transition-colors duration-200 hover:bg-lilac/30 hover:text-grape focus-visible:outline-2 focus-visible:outline-grape"
+          >
+            <svg
+              aria-hidden
+              viewBox="0 0 20 20"
+              className="size-[1.125rem] fill-none stroke-ink-soft stroke-[1.75] transition-colors duration-200 group-hover:stroke-grape"
+            >
+              <path
+                d="M6 3.5h8a1 1 0 0 1 1 1v12l-5-3.5-5 3.5v-12a1 1 0 0 1 1-1zM10 6.5v4M8 8.5h4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Save words from the web
+          </Link>
 
           <button
             type="button"

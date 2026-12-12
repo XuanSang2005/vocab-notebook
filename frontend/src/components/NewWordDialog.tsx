@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { Topic } from '../types/topic.ts'
 import type { Word } from '../types/word.ts'
 import { Modal } from './Modal.tsx'
+import type { NewWordInitial } from './newWord.ts'
 import { WordForm } from './word-form/WordForm.tsx'
 import { fieldIds } from './word-form/wordInput.ts'
 
@@ -17,6 +18,8 @@ interface NewWordDialogProps {
   topics: Topic[]
   /** The topic a new word starts in: the topic page this pop-up was opened from, if any. */
   topicId?: string | null
+  /** What the first word's fields start with. The next words after "Save & add another" start blank. */
+  initial?: NewWordInitial
 }
 
 /**
@@ -30,15 +33,24 @@ export function NewWordDialog({
   onSaved,
   topics,
   topicId = null,
+  initial,
 }: NewWordDialogProps) {
   // Changing the key gives the next word a blank sheet.
   const [sheet, setSheet] = useState(0)
   // Its own ids, so they never meet the ids of a form on the page behind (the edit page's).
   const idPrefix = `new-word${useId()}`
   const titleId = `${idPrefix}-title`
+  const ids = fieldIds(idPrefix)
+  const startsWith = sheet === 0 ? initial : undefined
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={titleId} focusId={fieldIds(idPrefix).term}>
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      // With the word written already, the meaning is what is left to write.
+      focusId={startsWith?.term ? ids.meaning : ids.term}
+    >
       <div className="rounded-3xl bg-white shadow-[0_20px_50px_-24px_rgba(50,44,82,0.45)] ring-1 ring-ink/10">
         <header className="flex items-center justify-between gap-4 pt-4 pr-4 pl-6">
           <h2 id={titleId} className="font-display text-xl tracking-[-0.01em]">
@@ -66,12 +78,13 @@ export function NewWordDialog({
           idPrefix={idPrefix}
           topics={topics}
           defaultTopicId={topicId}
+          initial={startsWith}
           onCancel={onClose}
           onSavedAndNext={onSaved}
           onSaved={(word) => {
             setSheet((n) => n + 1)
-            onClose()
             onSaved(word)
+            onClose()
           }}
         />
       </div>
