@@ -24,7 +24,7 @@ npm run dev
 
 `npm run dev` starts both servers:
 
-- Frontend at http://localhost:5173
+- Frontend at http://localhost:5173 (landing page; the notebook is at http://localhost:5173/app)
 - Backend at http://localhost:3000 (try http://localhost:3000/api/health)
 
 The frontend calls the backend through `/api/...`; in development Vite forwards those requests
@@ -85,7 +85,11 @@ vocab-notebook/
 │       ├── main.tsx          Entry point: mounts <App />
 │       ├── App.tsx           App shell: decides which page to show
 │       ├── pages/            One folder per page
-│       │   └── home/
+│       │   ├── landing/      Public landing page, shown at /
+│       │   │   ├── LandingPage.tsx
+│       │   │   ├── sections/ One file per screen: Hero, WordStory, WordRiver, TagShelf, FinalCall
+│       │   │   └── motion/   Scroll and reveal animation helpers
+│       │   └── home/         The notebook itself, shown at /app
 │       │       ├── HomePage.tsx
 │       │       └── HomePage.test.tsx
 │       ├── types/            Shared TypeScript types (Word)
