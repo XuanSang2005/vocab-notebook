@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { signOut } from '../api/auth.ts'
 import { useSession } from '../hooks/useSession.ts'
+import { InstallAppItem } from '../pwa/InstallAppItem.tsx'
 import { paths } from '../routes.ts'
 import { quietButton } from './styles.ts'
 
@@ -115,6 +116,7 @@ export function ProfileMenu() {
             </svg>
             Save words from the web
           </Link>
+          <InstallAppItem onChosen={() => setOpen(false)} />
 
           <button
             type="button"

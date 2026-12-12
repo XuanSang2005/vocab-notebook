@@ -46,6 +46,7 @@ Run these from the repo root.
 | `npm run check`         | Typecheck + lint + format check + tests (CI runs this)                      |
 | `npm run migration:run` | Apply pending database migrations                                           |
 | `npm run set-key`       | Ask for the AI key (hidden) and save it in `backend/.env`                   |
+| `npm run make-icons`    | Draw the app icons from `frontend/public/favicon.svg` (needs Google Chrome) |
 
 To add a package, name the side it belongs to: `npm install <package> -w frontend` or
 `-w backend`.
@@ -97,6 +98,45 @@ It must match exactly, port included. In development the backend takes the addre
 request, so any port works as long as it is the one registered. On a real server set
 `APP_URL` (for example `https://vocab.example`) and register that address instead.
 
+### Installable app (PWA)
+
+The app can be installed on a phone or computer ("Install app" in the profile menu in Chrome
+and Edge, "Add to Home Screen" in Safari). It then opens at `/app` in its own window.
+
+- **Manifest:** `frontend/public/manifest.webmanifest` (name, colours, icons). Its
+  `share_target` makes the installed app a target of Android's share sheet: sharing text or a
+  link opens `/app/capture?title=…&text=…&url=…`.
+- **Icons:** `frontend/public/icons/` and `apple-touch-icon.png`, drawn from the logo by
+  `npm run make-icons`. Run it again after changing `favicon.svg`.
+- **Service worker:** `frontend/src/sw/sw.ts`, built into `dist/sw.js` by
+  `frontend/vite-plugins/serviceWorker.ts`, which writes in the list of every built file.
+  It saves those files on install, so the app opens without a connection; every page of the
+  app is answered with the saved `index.html`. **`/api` is never cached** and never answered by
+  the worker (that includes the Google and Facebook redirects under `/api/auth`): words and
+  sign-ins always come from the server. Each build gets its own cache; older ones are deleted.
+  The rules are in `frontend/src/sw/routing.ts`.
+- **Production only.** The worker is registered only by a production build
+  (`frontend/src/pwa/serviceWorker.ts`), never by `npm run dev` or the tests.
+- **Updates:** a new build installs in the background; the toast "A new version is ready"
+  appears, and "Reload" switches to it.
+- **Offline:** a strip under the top bar says "You're offline". Pages that need the server
+  show their usual error; nothing is kept for offline use.
+
+To try it locally, build and serve the production files (the browser only allows a service
+worker on `localhost` or HTTPS):
+
+```sh
+npm run build -w frontend
+npm run preview -w frontend          # http://localhost:4173, /api goes to the backend on :3000
+```
+
+Open http://localhost:4173/app in Chrome, then DevTools → **Application**: _Manifest_ shows the
+icons and any errors (and has an install link), _Service workers_ shows `sw.js` as activated,
+and _Cache storage_ shows `vocab-notebook-<version>`. Tick _Offline_ under _Service workers_ (or
+in the _Network_ tab) and reload: the app still opens and shows the offline strip. To see the
+update toast, change something, build again and reload the page once. To start over, use
+_Storage_ → _Clear site data_. The share target only works from an installed app on Android.
+
 ### Database migrations
 
 Tables are never changed automatically. After adding or editing a `*.entity.ts` file:
@@ -129,6 +169,8 @@ vocab-notebook/
 ├── frontend/                 Everything that runs in the browser
 │   ├── index.html
 │   ├── vite.config.ts        Vite, Tailwind, test setup, /api proxy
+│   ├── vite-plugins/         serviceWorker.ts: builds src/sw/sw.ts into dist/sw.js
+│   ├── public/               Copied as is: favicon, app manifest, app icons
 │   └── src/
 │       ├── main.tsx          Entry point: mounts <App />
 │       ├── App.tsx           App shell: decides which page to show (the route table)
@@ -173,6 +215,10 @@ vocab-notebook/
 │       │                     agent.ts (chat with the helper, her spelling check and "Fill with Penny"), useLoad.ts
 │       │                     (loading hook), auth.ts (signing in and up, and who is
 │       │                     signed in; a 401 from the API signs the browser out)
+│       ├── pwa/              The installable app, page side: registering the service worker
+│       │                     and the "new version" toast, the offline strip, "Install app"
+│       ├── sw/               The service worker (sw.ts) and its rules (routing.ts); checked
+│       │                     on its own (tsconfig.sw.json), since it runs in a worker
 │       ├── hooks/            usePageTitle.ts, useSession.ts (who is signed in),
 │       │                     useSpeech.ts (pronunciation, Web Speech API),
 │       │                     useEyesFollowPointer.ts (mascot eyes)
@@ -237,6 +283,7 @@ vocab-notebook/
 | The wrong page is shown                    | `frontend/src/App.tsx`                                                                          |
 | Colors, fonts or theme everywhere          | `frontend/src/styles/global.css`                                                                |
 | Blank page / frontend does not start       | `frontend/src/main.tsx`, `frontend/index.html`                                                  |
+| Old version, or wrong page, offline        | `frontend/src/sw/`, then DevTools → Application → Clear site data                               |
 | An API call returns the wrong data         | `backend/src/<resource>/<resource>.service.ts` (logic) or `.controller.ts` (URL, input, output) |
 | An API URL returns 404                     | The resource's `.controller.ts`, then `backend/src/app.module.ts` (module not imported)         |
 | Backend does not start                     | `backend/src/main.ts`, `backend/.env`                                                           |
