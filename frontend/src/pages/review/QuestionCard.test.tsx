@@ -15,10 +15,11 @@ const ZEAL: Word = {
   createdAt: '2026-01-01T10:00:00.000Z',
 }
 
-function renderCard(onNext = vi.fn()) {
+function renderCard(onNext = vi.fn(), pool: Word[] = []) {
   return render(
     <QuestionCard
       question={{ kind: 'listen-type', word: ZEAL }}
+      pool={pool}
       focusOnMount
       lastCard={false}
       onNext={onNext}
@@ -53,12 +54,48 @@ describe('QuestionCard: type the word you hear', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'zeel{Enter}')
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'zero{Enter}')
 
     expect(screen.getByText('Not quite')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'The word' })).toHaveTextContent(
       'zealGreat energy.She worked with zeal.',
     )
+  })
+
+  it('counts a small slip as right, and shows the letters that were off', async () => {
+    installFakeSpeech()
+    const onNext = vi.fn()
+    const user = userEvent.setup()
+    renderCard(onNext)
+
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'zeel{Enter}')
+
+    expect(screen.getByText('Almost! Watch the spelling:')).toBeInTheDocument()
+    expect(screen.queryByText('Not quite')).not.toBeInTheDocument()
+    expect(screen.getByText(/You wrote/)).toHaveTextContent('You wrote zeel')
+    expect(screen.getByText(/You wrote/).querySelector('mark')).toHaveTextContent('e')
+    const theWord = screen.getByRole('group', { name: 'The word' })
+    expect(theWord).toHaveTextContent('zealGreat energy.')
+    expect([...theWord.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['a'])
+    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveAttribute(
+      'aria-invalid',
+      'false',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(onNext).toHaveBeenCalledWith(expect.objectContaining({ correct: true, typo: true }))
+  })
+
+  it('does not call another word of the notebook a slip', async () => {
+    installFakeSpeech()
+    const onNext = vi.fn()
+    const user = userEvent.setup()
+    renderCard(onNext, [ZEAL, { ...ZEAL, id: 'w2', term: 'zeel', meaning: 'Made up.' }])
+
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'zeel{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(onNext).toHaveBeenCalledWith(expect.objectContaining({ correct: false, typo: false }))
   })
 
   it('reports the outcome with the time the answer took', async () => {
@@ -76,6 +113,7 @@ describe('QuestionCard: type the word you hear', () => {
 
     expect(onNext).toHaveBeenCalledWith({
       correct: true,
+      typo: false,
       ms: 4_200,
       answeredAt: new Date(1_004_200),
     })

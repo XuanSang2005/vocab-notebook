@@ -72,6 +72,31 @@ describe('ratingFor (how a quiz answer becomes an FSRS rating)', () => {
       Rating.Good,
     ],
     [
+      'right and fast typed answer with a spelling slip is Hard, not Easy',
+      { correct: true, kind: 'type-term', ms: 2000, typo: true },
+      Rating.Hard,
+    ],
+    [
+      'right and slow typed answer with a spelling slip is Hard, not Good',
+      { correct: true, kind: 'listen-type', ms: 30_000, typo: true },
+      Rating.Hard,
+    ],
+    [
+      'wrong answer marked as a slip is still Again',
+      { correct: false, kind: 'fill-blank', ms: 2000, typo: true },
+      Rating.Again,
+    ],
+    [
+      'typo null changes nothing',
+      { correct: true, kind: 'unscramble', ms: 2000, typo: null },
+      Rating.Easy,
+    ],
+    [
+      'typo false changes nothing',
+      { correct: true, kind: 'unscramble', ms: 2000, typo: false },
+      Rating.Easy,
+    ],
+    [
       'unknown kind counts as recognition (fast: Good, not Easy)',
       { correct: true, kind: 'match-pairs', ms: 1000 },
       Rating.Good,
@@ -506,6 +531,17 @@ describe('reviews API', () => {
       expect(database.reviewLogRows[0].rating).toBe(Rating.Easy)
     })
 
+    it('a fast right typed answer with a spelling slip is Hard, not Easy', async () => {
+      const word = await addWord('apple')
+
+      const response = await postAnswers([
+        { wordId: word.id, kind: 'type-term', correct: true, typo: true, ms: 2000 },
+      ])
+
+      expect(response.status).toBe(201)
+      expect(database.reviewLogRows[0].rating).toBe(Rating.Hard)
+    })
+
     it('applies several answers about one word in the order they were given', async () => {
       const word = await addWord('apple')
       const other = await addWord('pear')
@@ -596,6 +632,7 @@ describe('reviews API', () => {
         [{ ...valid, correct: 'yes' }],
         REVIEW_MESSAGES.correctNotBoolean,
       ],
+      ['typo is not a boolean', [{ ...valid, typo: 'yes' }], REVIEW_MESSAGES.typoNotBoolean],
       ['ms is negative', [{ ...valid, ms: -1 }], REVIEW_MESSAGES.msNotWhole],
       ['ms is not whole', [{ ...valid, ms: 1.5 }], REVIEW_MESSAGES.msNotWhole],
       ['ms is over an hour', [{ ...valid, ms: 3_600_001 }], REVIEW_MESSAGES.msNotWhole],
@@ -617,10 +654,17 @@ describe('reviews API', () => {
       expect(database.reviewLogRows).toEqual([])
     })
 
-    it('accepts ms and answeredAt as null', async () => {
+    it('accepts ms, answeredAt and typo as null', async () => {
       const word = await addWord('apple')
       const response = await postAnswers([
-        { wordId: word.id, kind: 'choose-term', correct: true, ms: null, answeredAt: null },
+        {
+          wordId: word.id,
+          kind: 'choose-term',
+          correct: true,
+          typo: null,
+          ms: null,
+          answeredAt: null,
+        },
       ])
       expect(response.status).toBe(201)
       expect(database.reviewLogRows[0]).toMatchObject({ ms: null, reviewedAt: now })

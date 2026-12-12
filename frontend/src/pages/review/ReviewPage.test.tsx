@@ -672,6 +672,25 @@ describe('ReviewPage', () => {
       ])
     })
 
+    it('counts a small spelling slip as right, and sends it as a typo', async () => {
+      const user = userEvent.setup()
+      listWords.mockResolvedValue(WORDS.slice(0, 1))
+      serveDue(WORDS.slice(0, 1))
+      renderAt('/app/review')
+      await prompt()
+
+      await user.type(answerBox(), 'layovr{Enter}')
+      expect(screen.getByText('Almost! Watch the spelling:')).toBeInTheDocument()
+      await goOn(user)
+
+      await waitFor(() => expect(record).toHaveBeenCalledTimes(1))
+      expect(sentAnswers()).toMatchObject([
+        { wordId: 'w6', kind: 'type-term', correct: true, typo: true },
+      ])
+      // Not missed: the review is over after one answer.
+      expect(screen.getByRole('heading', { name: 'You got it right' })).toBeInTheDocument()
+    })
+
     it('does not send an answer twice after leaving mid-review and coming Back', async () => {
       const user = userEvent.setup()
       renderAt('/app/review?topic=t1')

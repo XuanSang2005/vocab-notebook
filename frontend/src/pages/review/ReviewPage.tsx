@@ -432,7 +432,7 @@ function ReviewSession({
     intro = `${label ? `${label}: ` : ''}${parts.join(' · ')}`
   }
 
-  function goOn({ correct, ms, answeredAt }: Outcome) {
+  function goOn({ correct, typo, ms, answeredAt }: Outcome) {
     const now = latest.current
     const asked = now?.session.queue.at(0)
     if (!now || !asked) return
@@ -442,7 +442,10 @@ function ReviewSession({
         retryQuestion(question, pool, Math.random, kinds),
       ),
       moves: now.moves + 1,
-      answers: [...now.answers, recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt)],
+      answers: [
+        ...now.answers,
+        recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt, typo),
+      ],
     }
     commit(next)
     // A batch every few answers, everything at the end, and at once after a failure.
@@ -492,6 +495,7 @@ function ReviewSession({
             key={moves}
             question={current}
             topic={topic}
+            pool={pool}
             // Not on arrival at the page: the focus belongs at the top then.
             focusOnMount={moves > 0}
             lastCard={session.queue.length === 1}

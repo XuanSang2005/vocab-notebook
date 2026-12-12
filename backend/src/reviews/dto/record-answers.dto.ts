@@ -42,6 +42,14 @@ export class QuizAnswerDto {
   @IsDefined({ message: REVIEW_MESSAGES.correctNotBoolean })
   correct: boolean
 
+  /**
+   * True when the answer was right but for a small spelling slip: it is then rated at most
+   * Hard. May be left out or null (an exact answer), so older clients keep working.
+   */
+  @IsBoolean({ message: REVIEW_MESSAGES.typoNotBoolean })
+  @IsOptional()
+  typo?: boolean | null
+
   /** How long the learner took, in milliseconds. May be left out or null. */
   @Max(REVIEW_LIMITS.msMax, { message: REVIEW_MESSAGES.msNotWhole })
   @Min(0, { message: REVIEW_MESSAGES.msNotWhole })

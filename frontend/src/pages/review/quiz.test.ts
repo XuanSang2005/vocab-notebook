@@ -4,6 +4,7 @@ import {
   availableKinds,
   blankOut,
   buildQuiz,
+  grade,
   isCorrect,
   KINDS,
   makeQuestion,
@@ -210,11 +211,40 @@ describe('retryQuestion', () => {
   })
 })
 
+describe('grade', () => {
+  it('tells an exact typed answer from a slip and from a wrong one, in every typed kind', () => {
+    for (const kind of ['type-term', 'fill-blank', 'unscramble', 'listen-type'] as const) {
+      const question = makeQuestion(LAYOVER, kind, POOL, last)!
+      expect(grade(question, 'Layover')).toBe('exact')
+      expect(grade(question, 'layovr')).toBe('close')
+      expect(grade(question, 'stopover')).toBe('wrong')
+      expect(grade(question, '')).toBe('wrong')
+    }
+  })
+
+  it('never calls another word of the pool a slip', () => {
+    const giddy = word('giddy', 'Dizzy with happiness.')
+    const kiddy = word('kiddy', 'A child.')
+    const question = makeQuestion(giddy, 'type-term', [giddy, kiddy])!
+    expect(grade(question, 'kiddy')).toBe('close')
+    expect(grade(question, 'kiddy', [giddy, kiddy])).toBe('wrong')
+    expect(isCorrect(question, 'kiddy', [giddy, kiddy])).toBe(false)
+  })
+
+  it('grades a picked answer exact or wrong, never close', () => {
+    const question = makeQuestion(LAYOVER, 'choose-term', POOL, last)!
+    expect(grade(question, LAYOVER.id)).toBe('exact')
+    expect(grade(question, GIDDY.id)).toBe('wrong')
+    expect(grade(question, 'layovr')).toBe('wrong')
+  })
+})
+
 describe('isCorrect', () => {
-  it('accepts the typed term whatever its case and spacing', () => {
+  it('accepts the typed term whatever its case and spacing, and a small slip', () => {
     const question = makeQuestion(LAYOVER, 'type-term', POOL)!
     expect(isCorrect(question, ' LayOver ')).toBe(true)
-    expect(isCorrect(question, 'layovers')).toBe(false)
+    expect(isCorrect(question, 'layovers')).toBe(true)
+    expect(isCorrect(question, 'layoffs')).toBe(false)
     expect(isCorrect(question, '')).toBe(false)
   })
 
@@ -222,7 +252,8 @@ describe('isCorrect', () => {
     const question = makeQuestion(LAYOVER, 'listen-type', POOL)!
     expect(question).toEqual({ kind: 'listen-type', word: LAYOVER })
     expect(isCorrect(question, '  LAYOVER ')).toBe(true)
-    expect(isCorrect(question, 'lay over')).toBe(false)
+    expect(isCorrect(question, 'lay over')).toBe(true)
+    expect(isCorrect(question, 'leftover')).toBe(false)
   })
 
   it('accepts the option that is the word itself', () => {

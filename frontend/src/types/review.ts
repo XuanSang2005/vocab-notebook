@@ -44,6 +44,11 @@ export interface QuizAnswer {
   /** The question kind, for example "choose-meaning" or "listen-type". */
   kind: string
   correct: boolean
+  /**
+   * True when a right typed answer had a small spelling slip: the server then rates it at most
+   * Hard. Left out (or false) for an exact answer; servers before it reject the field.
+   */
+  typo?: boolean
   /** Milliseconds from the question appearing to the answer. The server grades speed with it. */
   ms?: number | null
   /** ISO 8601: when the answer was given. */
