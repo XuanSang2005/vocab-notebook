@@ -69,6 +69,15 @@ export function normaliseTags(value: unknown): unknown {
 }
 
 /**
+ * A term as it is compared to find a word the user already has: no difference of case, of
+ * spacing, or of how accents are stored. The frontend's `normaliseTerm`
+ * (frontend/src/components/word-form/duplicates.ts) compares the same way.
+ */
+export function normaliseTerm(term: string): string {
+  return term.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/**
  * The message sent back (with status 400) for each rule that can fail.
  * The frontend shows these to the user as they are, so each is a full sentence.
  */

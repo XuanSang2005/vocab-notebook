@@ -1,3 +1,4 @@
+import type { Topic } from '../topics/topic.entity'
 import type { TopicColor } from '../topics/topic.rules'
 
 /**
@@ -36,4 +37,20 @@ export interface LibraryWord {
 /** The answer of GET /api/library/:id: a shared topic with all its words, newest first. */
 export interface LibraryTopicWithWords extends LibraryTopic {
   words: LibraryWord[]
+}
+
+/**
+ * The answer of POST /api/library/:id/copy: what copying a shared topic into the reader's
+ * notebook did.
+ */
+export interface LibraryCopyReport {
+  /**
+   * The new topic in the reader's notebook, holding the copies. Null when the reader already
+   * had every word of the shared topic: then nothing was made at all.
+   */
+  topic: Topic | null
+  /** How many words were copied into the new topic. */
+  added: number
+  /** The terms that were left out because the reader already has a word with that term. */
+  skipped: string[]
 }
