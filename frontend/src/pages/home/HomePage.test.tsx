@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { App } from './App.tsx'
+import { HomePage } from './HomePage.tsx'
 
-describe('App', () => {
+describe('HomePage', () => {
   it('renders the app title', () => {
-    render(<App />)
+    render(<HomePage />)
     expect(screen.getByRole('heading', { name: 'Vocab Notebook' })).toBeInTheDocument()
   })
 })

@@ -2,61 +2,143 @@
 
 A web app for noting down every new vocabulary word: its meaning, an example, and tags.
 
-Built with React, TypeScript and Vite. Tested with Vitest and Testing Library.
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS
+- **Backend:** NestJS, TypeScript, TypeORM
+- **Database:** PostgreSQL
+- **Tests:** Vitest (Testing Library on the frontend, Supertest on the backend)
 
 ## Getting started
 
-Requires Node 24 or newer (see `.nvmrc`).
+Requires Node 24 or newer (see `.nvmrc`) and a running PostgreSQL.
 
 ```sh
 npm install
+
+# Create the database and tell the backend where it is
+createdb vocab_notebook
+cp backend/.env.example backend/.env    # then edit DATABASE_URL to match your PostgreSQL
+
+npm run migration:run                   # create/update the tables
 npm run dev
 ```
 
+`npm run dev` starts both servers:
+
+- Frontend at http://localhost:5173
+- Backend at http://localhost:3000 (try http://localhost:3000/api/health)
+
+The frontend calls the backend through `/api/...`; in development Vite forwards those requests
+to the backend, so no CORS setup is needed.
+
 ## Scripts
 
-| Command          | What it does                                           |
-| ---------------- | ------------------------------------------------------ |
-| `npm run dev`    | Start the dev server                                   |
-| `npm run build`  | Type-check and build for production into `dist/`       |
-| `npm run test`   | Run tests once (`npm run test:watch` to watch)         |
-| `npm run lint`   | Lint with oxlint                                       |
-| `npm run format` | Format all files with Prettier                         |
-| `npm run check`  | Typecheck + lint + format check + tests (CI runs this) |
+Run these from the repo root.
+
+| Command                 | What it does                                                                |
+| ----------------------- | --------------------------------------------------------------------------- |
+| `npm run dev`           | Start frontend and backend together                                         |
+| `npm run dev:frontend`  | Start only the frontend                                                     |
+| `npm run dev:backend`   | Start only the backend                                                      |
+| `npm run build`         | Build the frontend into `frontend/dist` and the backend into `backend/dist` |
+| `npm run test`          | Run frontend and backend tests once                                         |
+| `npm run lint`          | Lint with oxlint                                                            |
+| `npm run format`        | Format all files with Prettier                                              |
+| `npm run check`         | Typecheck + lint + format check + tests (CI runs this)                      |
+| `npm run migration:run` | Apply pending database migrations                                           |
+
+To add a package, name the side it belongs to: `npm install <package> -w frontend` or
+`-w backend`.
+
+### Database migrations
+
+Tables are never changed automatically. After adding or editing a `*.entity.ts` file:
+
+```sh
+# 1. Let TypeORM write the migration by comparing the entities with the database
+npm run migration:generate -w backend -- src/database/migrations/DescribeTheChange
+
+# 2. Apply it
+npm run migration:run
+
+# Undo the last applied migration
+npm run migration:revert -w backend
+```
+
+### Adding a backend resource
+
+```sh
+cd backend
+npx nest generate resource words
+```
+
+This creates `src/words/` (module, controller, service, DTOs, entity) and registers it in
+`src/app.module.ts`.
 
 ## Project structure
 
 ```
-src/
-├── main.tsx              Entry point: mounts <App /> into index.html
-├── app/                  App shell: top-level layout, composes features
-│   ├── App.tsx
-│   ├── App.css
-│   └── App.test.tsx
-├── features/             One folder per feature, each self-contained
-│   └── vocabulary/       Everything about words: types, storage, UI
-│       ├── index.ts      Public API: the only file other code imports from
-│       └── types.ts      The Word type
-├── styles/
-│   └── global.css        Design tokens and base element styles only
-└── test/
-    └── setup.ts          Test setup shared by all tests
+vocab-notebook/
+├── frontend/                 Everything that runs in the browser
+│   ├── index.html
+│   ├── vite.config.ts        Vite, Tailwind, test setup, /api proxy
+│   └── src/
+│       ├── main.tsx          Entry point: mounts <App />
+│       ├── App.tsx           App shell: decides which page to show
+│       ├── pages/            One folder per page
+│       │   └── home/
+│       │       ├── HomePage.tsx
+│       │       └── HomePage.test.tsx
+│       ├── types/            Shared TypeScript types (Word)
+│       ├── styles/
+│       │   └── global.css    Tailwind entry point and theme
+│       └── test/
+│           └── setup.ts      Test setup shared by all frontend tests
+├── backend/                  Everything that runs on the server
+│   ├── .env.example          Template for .env (database URL, port)
+│   ├── nest-cli.json
+│   └── src/
+│       ├── main.ts           Entry point: starts the server, sets the /api prefix
+│       ├── app.module.ts     Root module: lists every module that is active
+│       ├── database/
+│       │   ├── typeorm.options.ts   How to connect to PostgreSQL (single source)
+│       │   ├── database.module.ts   Opens the connection for the app
+│       │   ├── data-source.ts       Same connection, for the migration CLI
+│       │   └── migrations/          One file per database change
+│       └── health/           One folder per resource
+│           ├── health.module.ts
+│           ├── health.controller.ts        GET /api/health
+│           └── health.controller.spec.ts
+└── package.json              Root scripts; frontend and backend are npm workspaces
 ```
 
 ### Where to fix a bug
 
-| Symptom                                                    | Look in                               |
-| ---------------------------------------------------------- | ------------------------------------- |
-| Page layout or app title is wrong                          | `src/app/`                            |
-| Something about words (adding, listing, saving, searching) | `src/features/vocabulary/`            |
-| Colors, fonts or spacing everywhere                        | `src/styles/global.css`               |
-| App does not start / blank page                            | `src/main.tsx`, `index.html`          |
-| Tests fail to run at all                                   | `src/test/setup.ts`, `vite.config.ts` |
+| Symptom                                    | Look in                                                                                         |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| Something looks or behaves wrong on a page | `frontend/src/pages/<that page>/`                                                               |
+| The wrong page is shown                    | `frontend/src/App.tsx`                                                                          |
+| Colors, fonts or theme everywhere          | `frontend/src/styles/global.css`                                                                |
+| Blank page / frontend does not start       | `frontend/src/main.tsx`, `frontend/index.html`                                                  |
+| An API call returns the wrong data         | `backend/src/<resource>/<resource>.service.ts` (logic) or `.controller.ts` (URL, input, output) |
+| An API URL returns 404                     | The resource's `.controller.ts`, then `backend/src/app.module.ts` (module not imported)         |
+| Backend does not start                     | `backend/src/main.ts`, `backend/.env`                                                           |
+| Cannot connect to the database             | `backend/.env` (`DATABASE_URL`), `backend/src/database/typeorm.options.ts`                      |
+| A table or column is missing               | `backend/src/database/migrations/` (run `npm run migration:run`)                                |
+| Frontend cannot reach the backend          | `server.proxy` in `frontend/vite.config.ts`                                                     |
 
 ### Conventions
 
-- **Features own their code.** A feature folder holds its components, logic, styles and tests.
-  Code outside a feature imports only from that feature's `index.ts`.
-- **Tests sit next to the code** they test, named `*.test.ts(x)`.
-- **Styles sit next to their component** (`Thing.tsx` + `Thing.css`); `global.css` is for tokens only.
-- **Shared code** used by two or more features goes in `src/shared/` (create it when first needed).
+- **Frontend and backend never import from each other.** They talk only over HTTP (`/api/...`).
+- **One folder per page** in `frontend/src/pages/`. Components used by only one page live in
+  that page's folder.
+- **Components used by two or more pages** go in `frontend/src/components/` (create it when
+  first needed).
+- **Style with Tailwind classes in the JSX.** No per-component CSS files; `global.css` holds
+  only theme tokens and base styles.
+- **One folder per resource** in `backend/src/` (module, controller, service, entity), imported
+  in `backend/src/app.module.ts`. Controllers handle HTTP; services hold the logic.
+- **Entities are named `*.entity.ts`** so TypeORM finds them; tables change only through
+  migrations.
+- **Secrets stay in `backend/.env`**, which is not committed. Keep `.env.example` up to date.
+- **Tests sit next to the code** they test: `*.test.tsx` in the frontend, `*.spec.ts` in the
+  backend (the NestJS convention, so generated files fit).

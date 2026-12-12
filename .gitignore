@@ -25,3 +25,11 @@ dist-ssr
 
 # Test coverage
 coverage
+
+# Local environment (secrets)
+.env
+.env.*
+!.env.example
+
+# TypeScript incremental build info
+*.tsbuildinfo
