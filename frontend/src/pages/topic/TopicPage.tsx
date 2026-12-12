@@ -5,6 +5,7 @@ import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import { useNewWord, useWordSaved } from '../../components/newWord.ts'
+import { ExportDialog } from '../../components/import-export/ExportDialog.tsx'
 import { ImportDialog } from '../../components/import-export/ImportDialog.tsx'
 import { useWordsChanged } from '../../components/import-export/wordsChanged.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
@@ -25,7 +26,7 @@ const UNSORTED = 'unsorted'
  * One topic, at /app/topics/:id: its name on a coloured band, then its words as cards that
  * can be searched, filtered by tag and sorted. /app/topics/unsorted shows the words that
  * have no topic. A topic with words can be shared in the library from here, and words can be
- * imported into it (from Quizlet or a CSV file).
+ * imported into it (from Quizlet or a CSV file) or exported (for Anki, or as CSV).
  *
  * Its "New word" buttons open the top bar's pop-up (see AppShell), starting on this topic; a
  * word saved there is loaded into the list in place, without the page being drawn again.
@@ -36,7 +37,7 @@ export function TopicPage() {
   const wordsLoad = useLoad('words', () => wordsApi.list())
   const topicsLoad = useLoad('topics', () => topicsApi.list())
   /** Which pop-up is open, if any. */
-  const [dialog, setDialog] = useState<'topic' | 'share' | 'import' | null>(null)
+  const [dialog, setDialog] = useState<'topic' | 'share' | 'import' | 'export' | null>(null)
   const openNewWord = useNewWord()
   const addWord = () => openNewWord({ topicId: isUnsorted ? null : id })
 
@@ -139,6 +140,15 @@ export function TopicPage() {
               Import
             </button>
             {topicWords.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDialog('export')}
+                className={`${quietButton} min-h-11 px-4 py-2 text-sm`}
+              >
+                Export
+              </button>
+            )}
+            {topicWords.length > 0 && (
               <Link
                 to={paths.reviewTopic(id)}
                 className={`${quietButton} min-h-11 px-4 py-2 text-sm`}
@@ -212,6 +222,11 @@ export function TopicPage() {
         open={dialog === 'import'}
         onClose={() => setDialog(null)}
         defaultTopicId={isUnsorted ? null : id}
+      />
+      <ExportDialog
+        open={dialog === 'export'}
+        onClose={() => setDialog(null)}
+        scope={{ topicId: isUnsorted ? null : id }}
       />
       {topic && (
         <ShareDialog

@@ -3,19 +3,20 @@ import { Link, useMatch, useNavigate } from 'react-router'
 import { signOut } from '../api/auth.ts'
 import { useSession } from '../hooks/useSession.ts'
 import { paths } from '../routes.ts'
+import { ExportDialog } from './import-export/ExportDialog.tsx'
 import { ImportDialog } from './import-export/ImportDialog.tsx'
 import { quietButton } from './styles.ts'
 
 /**
- * The right end of the top bar: who is signed in, with a small menu to import words and to
- * sign out. Shows a "Sign in" link when nobody is.
+ * The right end of the top bar: who is signed in, with a small menu to import and export
+ * words and to sign out. Shows a "Sign in" link when nobody is.
  */
 export function ProfileMenu() {
   const session = useSession()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   /** Which pop-up the menu opened, if any. */
-  const [dialog, setDialog] = useState<'import' | null>(null)
+  const [dialog, setDialog] = useState<'import' | 'export' | null>(null)
   // On a topic's page, words are imported into that topic at first.
   const topicId = useMatch(paths.topic(':id'))?.params.id
   const pageTopicId = topicId && paths.topic(topicId) !== paths.unsorted ? topicId : null
@@ -124,6 +125,25 @@ export function ProfileMenu() {
             type="button"
             role="menuitem"
             onClick={() => {
+              setOpen(false)
+              setDialog('export')
+            }}
+            className={menuItem}
+          >
+            <svg aria-hidden viewBox="0 0 20 20" className={menuIcon}>
+              <path
+                d="M10 12.5V3M6.5 6.5 10 3l3.5 3.5M4 13.5v1a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            Export all words
+          </button>
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
               signOut()
               setOpen(false)
               navigate(paths.login)
@@ -151,6 +171,7 @@ export function ProfileMenu() {
         onClose={() => setDialog(null)}
         defaultTopicId={pageTopicId}
       />
+      <ExportDialog open={dialog === 'export'} onClose={() => setDialog(null)} scope="all" />
     </div>
   )
 }

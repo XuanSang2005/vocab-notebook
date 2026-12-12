@@ -244,6 +244,18 @@ describe('TopicPage', () => {
     expect(within(dialog).queryByRole('link', { name: 'Open Trips' })).not.toBeInTheDocument()
   })
 
+  it('offers to export the words of this topic', async () => {
+    const user = userEvent.setup()
+    renderAt(PAGE)
+    await waitForList()
+
+    await user.click(screen.getByRole('button', { name: 'Export' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'Export words' })
+    expect(await within(dialog).findByText('3 words from Trips.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Download for Anki' })).toBeEnabled()
+  })
+
   it('says so when the topic does not exist', async () => {
     renderAt('/app/topics/gone')
 
