@@ -1,5 +1,6 @@
 import { isSpeechSupported } from '../../hooks/useSpeech.ts'
 import type { Word } from '../../types/word.ts'
+import { gradeTyped, type TypedGrade } from './spelling.ts'
 
 /** Returns a number from 0 up to, not including, 1. `Math.random` unless a test passes its own. */
 export type Random = () => number
@@ -217,15 +218,25 @@ export function retryQuestion(
   return { kind: 'type-term', word: previous.word }
 }
 
-/** Whether `response` is the right answer to `question`. */
-export function isCorrect(question: Question, response: Response): boolean {
+/**
+ * How `response` answers `question`: `exact` when right, `wrong` when not, and, for a typed
+ * answer, `close` when it is right but for a small spelling slip (see `gradeTyped`).
+ * `pool` is every word in the notebook: a typed answer that is another of its words is never
+ * a slip.
+ */
+export function grade(question: Question, response: Response, pool: Word[] = []): TypedGrade {
   switch (question.kind) {
     case 'true-false':
-      return response === (question.shown.id === question.word.id)
+      return response === (question.shown.id === question.word.id) ? 'exact' : 'wrong'
     case 'choose-meaning':
     case 'choose-term':
-      return response === question.word.id
+      return response === question.word.id ? 'exact' : 'wrong'
     default:
-      return typeof response === 'string' && sameText(response, question.word.term)
+      return typeof response === 'string' ? gradeTyped(response, question.word, pool) : 'wrong'
   }
+}
+
+/** Whether `response` counts as right: exactly, or with a small spelling slip (see `grade`). */
+export function isCorrect(question: Question, response: Response, pool: Word[] = []): boolean {
+  return grade(question, response, pool) !== 'wrong'
 }

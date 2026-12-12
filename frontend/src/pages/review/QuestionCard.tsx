@@ -4,8 +4,10 @@ import { SLOW_RATE } from '../../components/SpeakButton.tsx'
 import { field, primaryButton, quietButton } from '../../components/styles.ts'
 import { cancelSpeech, useSpeech } from '../../hooks/useSpeech.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
+import type { Word } from '../../types/word.ts'
 import { BooCrowd } from './BooCrowd.tsx'
-import { isCorrect, type Kind, type Question, type Response } from './quiz.ts'
+import { grade, type Kind, type Question, type Response } from './quiz.ts'
+import { spellingDiff, type Segment, type TypedGrade } from './spelling.ts'
 
 /** The shadow and outline every sheet on this page has. */
 export const sheetFrame = 'shadow-[0_40px_80px_-50px_rgba(109,92,232,0.55)] ring-1 ring-ink/5'
@@ -36,6 +38,8 @@ interface QuestionCardProps {
   question: Question
   /** The word's topic, when it has one. Sets the paper colour. */
   topic?: Topic
+  /** Every word in the notebook: a typed answer that is another of them is never a slip. */
+  pool?: Word[]
   /** Put the keyboard focus on the answer box when the card appears, if it has one. */
   focusOnMount: boolean
   /** True when no other question is waiting, so a right answer ends the review. */
@@ -46,7 +50,10 @@ interface QuestionCardProps {
 
 /** How a question was answered. */
 export interface Outcome {
+  /** True for a right answer, one with a small spelling slip included. */
   correct: boolean
+  /** True when the answer was right but for a small spelling slip (see `gradeTyped`). */
+  typo: boolean
   /** Milliseconds from the card appearing to the answer. */
   ms: number
   /** When the answer was given (not when the user went on). */
@@ -56,31 +63,39 @@ export interface Outcome {
 /**
  * One question of the review: what is asked, the way to answer it (a box to type in, or
  * answers to pick from) and, once answered, whether it was right, the word in full and the
- * button that goes on.
+ * button that goes on. A typed answer with a small slip counts as right, and the card shows
+ * which letters were off.
  *
  * Give each card its own `key`, so a new card always starts unanswered.
  */
 export function QuestionCard({
   question,
   topic,
+  pool = [],
   focusOnMount,
   lastCard,
   onNext,
 }: QuestionCardProps) {
   /** The answer given; null until there is one. */
   const [given, setGiven] = useState<Response | null>(null)
+  /** How the answer went, decided once when it is given. */
+  const [result, setResult] = useState<TypedGrade>('wrong')
   const [shownAt] = useState(() => Date.now())
   /** When the answer was given, in milliseconds since 1970. */
   const [answeredAt, setAnsweredAt] = useState(0)
   const { word } = question
   const answered = given !== null
-  const correct = answered && isCorrect(question, given)
+  const correct = answered && result !== 'wrong'
+  const slip = answered && result === 'close'
+  /** For a slip: the letters that were off, in the term and in the answer. */
+  const diff = slip && typeof given === 'string' ? spellingDiff(given, word) : null
   // A wrong answer is booed. Giving up ("I don't know", an empty answer) is not.
   const booed = answered && !correct && given !== ''
 
   function give(response: Response) {
     if (answered) return
     setGiven(response)
+    setResult(grade(question, response, pool))
     setAnsweredAt(Date.now())
   }
 
@@ -156,14 +171,22 @@ export function QuestionCard({
           {answered && (
             <div className="mt-8 motion-safe:animate-fade-up">
               <p className={`font-medium ${correct ? rightText : wrongText}`}>
-                {correct ? 'Correct!' : given === '' ? 'Here is the answer' : 'Not quite'}
+                {slip
+                  ? 'Almost! Watch the spelling:'
+                  : correct
+                    ? 'Correct!'
+                    : given === ''
+                      ? 'Here is the answer'
+                      : 'Not quite'}
               </p>
               <div
                 role="group"
                 aria-label="The word"
                 className="mt-2 rounded-2xl bg-white/75 px-4 py-3 ring-1 ring-ink/10"
               >
-                <p className="font-display text-xl tracking-tight wrap-anywhere">{word.term}</p>
+                <p className="font-display text-xl tracking-tight wrap-anywhere">
+                  {diff ? <Marked segments={diff.term} /> : word.term}
+                </p>
                 <p className="mt-1 wrap-anywhere whitespace-pre-line">{word.meaning}</p>
                 {word.example && (
                   <p className="mt-1.5 font-hand text-lg leading-tight wrap-anywhere whitespace-pre-line text-grape">
@@ -171,6 +194,15 @@ export function QuestionCard({
                   </p>
                 )}
               </div>
+              {/* Only when the answer has letters to mark: the box above already shows it. */}
+              {diff?.answer.some((segment) => segment.wrong) && (
+                <p className="mt-2 text-sm text-ink/70">
+                  You wrote{' '}
+                  <span className="font-medium wrap-anywhere text-ink">
+                    <Marked segments={diff.answer} />
+                  </span>
+                </p>
+              )}
               {/* The answer controls are spent, so the focus moves here: Enter goes on. */}
               <button
                 type="button"
@@ -178,6 +210,7 @@ export function QuestionCard({
                 onClick={() =>
                   onNext({
                     correct,
+                    typo: slip,
                     ms: answeredAt - shownAt,
                     answeredAt: new Date(answeredAt),
                   })
@@ -191,6 +224,26 @@ export function QuestionCard({
         </div>
       </NotePaper>
     </>
+  )
+}
+
+/**
+ * Text with the letters of a spelling slip marked: on a soft yellow, underlined, so colour is
+ * not the only sign.
+ */
+function Marked({ segments }: { segments: Segment[] }) {
+  return segments.map((segment, index) =>
+    // The segments never change order, so their place is a safe key.
+    segment.wrong ? (
+      <mark
+        key={index}
+        className="rounded-sm bg-[#ffe7a3] text-inherit underline decoration-[#b3261e] decoration-2 underline-offset-4"
+      >
+        {segment.text}
+      </mark>
+    ) : (
+      <span key={index}>{segment.text}</span>
+    ),
   )
 }
 

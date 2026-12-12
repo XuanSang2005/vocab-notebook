@@ -50,6 +50,12 @@ describe('recordAnswer', () => {
     expect(recordAnswer('w1', 'type-term', true, 9_000_000, AT).ms).toBe(3_600_000)
     expect(recordAnswer('w1', 'type-term', true, 1234.6, AT).ms).toBe(1235)
   })
+
+  it('notes a spelling slip only when there was one', () => {
+    expect(recordAnswer('w1', 'type-term', true, 2_000, AT, true).typo).toBe(true)
+    expect(answerAbout('w1')).not.toHaveProperty('typo')
+    expect(recordAnswer('w1', 'type-term', true, 2_000, AT, false)).not.toHaveProperty('typo')
+  })
 })
 
 describe('deliver', () => {
@@ -63,6 +69,20 @@ describe('deliver', () => {
     await expect(deliver([one])).resolves.toEqual([])
     expect(record).toHaveBeenCalledTimes(1)
     expect(nextBatch([one])).toEqual([])
+  })
+
+  it('sends typo: true with an answer that had a spelling slip', async () => {
+    await deliver([recordAnswer('w1', 'listen-type', true, 2_000, AT, true)])
+    expect(record).toHaveBeenCalledWith([
+      {
+        wordId: 'w1',
+        kind: 'listen-type',
+        correct: true,
+        typo: true,
+        ms: 2_000,
+        answeredAt: AT.toISOString(),
+      },
+    ])
   })
 
   it('marks failed answers so they are sent again', async () => {

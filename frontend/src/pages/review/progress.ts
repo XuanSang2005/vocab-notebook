@@ -51,19 +51,24 @@ export function newAnswerId(): string {
   return `${Date.now().toString(36)}-${counter}-${random}`
 }
 
-/** A new answer to keep, unsent. `ms` is clamped to what the API accepts. */
+/**
+ * A new answer to keep, unsent. `ms` is clamped to what the API accepts. `typo` (a right
+ * answer with a spelling slip) is kept only when true.
+ */
 export function recordAnswer(
   wordId: string,
   kind: string,
   correct: boolean,
   ms: number,
   answeredAt: Date,
+  typo = false,
 ): RecordedAnswer {
   return {
     id: newAnswerId(),
     wordId,
     kind,
     correct,
+    ...(typo && { typo: true }),
     ms: Math.min(Math.max(Math.round(ms), 0), REVIEW_LIMITS.msMax),
     answeredAt: answeredAt.toISOString(),
     sent: false,
@@ -113,10 +118,12 @@ export function markSent(
   return answers.map((answer) => (ids.has(answer.id) ? { ...answer, sent } : answer))
 }
 
-const toApi = ({ wordId, kind, correct, ms, answeredAt }: RecordedAnswer): QuizAnswer => ({
+/** What the API takes of an answer. `typo` goes only when true, as older servers refuse it. */
+const toApi = ({ wordId, kind, correct, typo, ms, answeredAt }: RecordedAnswer): QuizAnswer => ({
   wordId,
   kind,
   correct,
+  ...(typo && { typo: true }),
   ms,
   answeredAt,
 })

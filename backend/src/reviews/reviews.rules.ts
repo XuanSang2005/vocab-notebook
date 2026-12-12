@@ -5,7 +5,8 @@ import { type Grade, Rating, State } from 'ts-fsrs'
  * rating, and the limits of the reviews API.
  *
  * The learner never presses Again / Hard / Good / Easy. The quiz (frontend pages/review)
- * marks each answer right or wrong and times it; `ratingFor` turns that into the rating.
+ * marks each answer right or wrong, notes a small spelling slip in a typed answer, and times
+ * it; `ratingFor` turns that into the rating.
  */
 
 /** The ratings `ratingFor` can give: Again 1, Hard 2, Good 3, Easy 4 (never Manual, 0). */
@@ -38,6 +39,11 @@ export const FAST_RECALL_MS = 5_000
 export interface QuizAnswer {
   /** Whether the quiz marked the answer right. */
   correct: boolean
+  /**
+   * True when a right typed answer had a small spelling slip (one letter off, say). Left out,
+   * null or false: the answer was exact.
+   */
+  typo?: boolean | null
   /** The question kind, for example "choose-meaning". An unknown kind counts as recognition. */
   kind: string
   /** How long the learner took, in milliseconds. Without it the speed changes nothing. */
@@ -57,9 +63,11 @@ export function isRecallKind(kind: string): boolean {
  * | wrong (any kind)              | Again                                       |
  * | right, recognition (or other) | Good; Hard when slower than 15 s            |
  * | right, recall (typed)         | Good; Easy when faster than 5 s             |
+ * | right, with a spelling slip   | Hard, whatever the kind or speed            |
  */
 export function ratingFor(answer: QuizAnswer): ReviewRating {
   if (!answer.correct) return Rating.Again
+  if (answer.typo) return Rating.Hard
 
   const ms = answer.ms ?? null
   if (isRecallKind(answer.kind)) {
@@ -106,6 +114,7 @@ export const REVIEW_MESSAGES = {
   kindRequired: 'Each answer needs the kind of question (kind).',
   kindTooLong: `The kind of question must be at most ${REVIEW_LIMITS.kindMax} characters.`,
   correctNotBoolean: 'Each answer must say whether it was right (correct: true or false).',
+  typoNotBoolean: 'A spelling slip (typo) must be true or false.',
   msNotWhole: `The answer time (ms) must be a whole number from 0 to ${REVIEW_LIMITS.msMax}.`,
   answeredAtNotDate: 'The answer time (answeredAt) must be an ISO 8601 date and time.',
   wordNotFound: 'Word not found.',
