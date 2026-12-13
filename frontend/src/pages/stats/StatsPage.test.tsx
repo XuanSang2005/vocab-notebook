@@ -165,7 +165,9 @@ describe('StatsPage', () => {
     renderPage()
 
     const hardest = await screen.findByRole('region', { name: 'Hardest words' })
-    const links = within(hardest).getAllByRole('link')
+    const [all, ...links] = within(hardest).getAllByRole('link')
+    expect(all).toHaveAccessibleName('All missed words')
+    expect(all).toHaveAttribute('href', '/app/review/missed')
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/app/words/w1',
       '/app/words/w2',

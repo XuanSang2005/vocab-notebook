@@ -3,14 +3,26 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { State } from 'ts-fsrs'
 import { DataSource, In, IsNull, MoreThanOrEqual, type Repository } from 'typeorm'
 import { Word } from '../words/word.entity'
-import type { DueQueryDto, MasteryQueryDto, ReviewQueryDto } from './dto/review-query.dto'
+import type {
+  DueQueryDto,
+  MasteryQueryDto,
+  MissedQueryDto,
+  ReviewQueryDto,
+} from './dto/review-query.dto'
 import type { QuizAnswerDto, RecordAnswersDto } from './dto/record-answers.dto'
 import { ReviewCard } from './review-card.entity'
 import { ReviewLog } from './review-log.entity'
 import { masteryLevel, UNSORTED } from './mastery'
 import { ReviewClock, type ReviewCardFields, ReviewScheduler } from './review-scheduler'
 import { ratingFor, REVIEW_LIMITS, REVIEW_MESSAGES, stateName } from './reviews.rules'
-import type { DueItem, MasteryMap, ReviewResult, ReviewSummary } from './reviews.types'
+import type {
+  DueItem,
+  MasteryMap,
+  MissedWord,
+  ReviewResult,
+  ReviewStatus,
+  ReviewSummary,
+} from './reviews.types'
 
 /** A word with its review card, or null when it was never reviewed. */
 interface DeckEntry {
@@ -63,12 +75,43 @@ export class ReviewsService {
     // loadDeck gives the words oldest first.
     const fresh = deck.filter((entry) => entry.card === null)
 
-    return [...due, ...fresh].slice(0, limit).map(({ word, card }) => ({
-      word,
-      review: card
-        ? { due: card.due, state: stateName(card.state), reps: card.reps, lapses: card.lapses }
-        : { due: null, state: 'new', reps: 0, lapses: 0 },
-    }))
+    return [...due, ...fresh]
+      .slice(0, limit)
+      .map(({ word, card }) => ({ word, review: statusOf(card) }))
+  }
+
+  /**
+   * The words answered wrongly at least once in the last `days` days (7 when left out), the
+   * most missed first and, among those, the most recently missed first. Of one topic, of no
+   * topic (`unsorted`), or of the whole notebook. Only `userId`'s words.
+   */
+  async missed(userId: string, query: MissedQueryDto): Promise<MissedWord[]> {
+    const since = new Date(
+      this.clock.now().getTime() - (query.days ?? REVIEW_LIMITS.missedDaysDefault) * DAY_MS,
+    )
+    const topicId = query.topic === UNSORTED ? null : query.topic
+    const deck = await this.loadDeck(this.words, this.cards, userId, topicId)
+    const misses = await this.findMissesSince(
+      deck.map((entry) => entry.word.id),
+      since,
+    )
+
+    const tally = new Map<string, { misses: number; lastMissedAt: Date }>()
+    for (const log of misses) {
+      const seen = tally.get(log.wordId)
+      if (!seen) tally.set(log.wordId, { misses: 1, lastMissedAt: log.reviewedAt })
+      else {
+        seen.misses++
+        if (log.reviewedAt > seen.lastMissedAt) seen.lastMissedAt = log.reviewedAt
+      }
+    }
+
+    return deck
+      .flatMap(({ word, card }) => {
+        const seen = tally.get(word.id)
+        return seen ? [{ word, review: statusOf(card), ...seen }] : []
+      })
+      .sort((a, b) => b.misses - a.misses || b.lastMissedAt.getTime() - a.lastMissedAt.getTime())
   }
 
   /**
@@ -238,6 +281,15 @@ export class ReviewsService {
     return found.every((word) => word !== null)
   }
 
+  /** The wrong answers about these words since `since`. */
+  private async findMissesSince(wordIds: string[], since: Date): Promise<ReviewLog[]> {
+    if (wordIds.length === 0) return []
+    return this.logs.find({
+      select: { wordId: true, reviewedAt: true },
+      where: { wordId: In(wordIds), correct: false, reviewedAt: MoreThanOrEqual(since) },
+    })
+  }
+
   /** How many of these words have at least one answer since `since`. */
   private async countWordsReviewedSince(wordIds: string[], since: Date): Promise<number> {
     if (wordIds.length === 0) return 0
@@ -247,6 +299,15 @@ export class ReviewsService {
     })
     return new Set(logs.map((log) => log.wordId)).size
   }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Where a word stands, from its card; a word never reviewed is `new`. */
+function statusOf(card: ReviewCard | null): ReviewStatus {
+  return card
+    ? { due: card.due, state: stateName(card.state), reps: card.reps, lapses: card.lapses }
+    : { due: null, state: 'new', reps: 0, lapses: 0 }
 }
 
 /**

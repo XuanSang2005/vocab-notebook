@@ -477,6 +477,99 @@ describe('reviews API', () => {
     })
   })
 
+  describe('GET /reviews/missed', () => {
+    async function missed(query = ''): Promise<request.Response> {
+      const response = await request(app.getHttpServer()).get(`/reviews/missed${query}`)
+      expect(response.status).toBe(200)
+      return response
+    }
+
+    /** Logs an answer about `word`, `ago` milliseconds before now. */
+    function logAnswer(word: Word, correct: boolean, ago: number): void {
+      database.reviewLogRows.push(
+        Object.assign(new ReviewLog(), {
+          id: randomUUID(),
+          wordId: word.id,
+          correct,
+          kind: 'type-term',
+          reviewedAt: new Date(now.getTime() - ago),
+        }),
+      )
+    }
+
+    it('is empty when nothing was missed', async () => {
+      const word = await addWord('apple')
+      logAnswer(word, true, HOUR)
+
+      expect((await missed()).body).toEqual([])
+    })
+
+    it('lists the words missed in the last 7 days, the most missed first, then the latest', async () => {
+      const often = await addWord('often')
+      const lately = await addWord('lately')
+      const earlier = await addWord('earlier')
+      const right = await addWord('right')
+      const old = await addWord('old')
+      addCard(often, new Date(now.getTime() + 10 * MINUTE), { state: State.Relearning, lapses: 2 })
+      logAnswer(often, false, 2 * DAY)
+      logAnswer(often, false, 2 * DAY - MINUTE)
+      logAnswer(often, true, 2 * DAY - 2 * MINUTE)
+      logAnswer(lately, false, HOUR)
+      logAnswer(earlier, false, 3 * DAY)
+      logAnswer(right, true, HOUR)
+      logAnswer(old, false, 8 * DAY)
+
+      const body = (await missed()).body
+      expect(body.map((entry: { word: { term: string } }) => entry.word.term)).toEqual([
+        'often',
+        'lately',
+        'earlier',
+      ])
+      expect(body[0]).toMatchObject({
+        word: { id: often.id, term: 'often' },
+        review: { state: 'relearning', lapses: 2 },
+        misses: 2,
+        lastMissedAt: new Date(now.getTime() - 2 * DAY + MINUTE).toISOString(),
+      })
+      expect(body[1]).toMatchObject({ misses: 1, review: { state: 'new', due: null } })
+    })
+
+    it('looks further back with ?days', async () => {
+      const old = await addWord('old')
+      logAnswer(old, false, 20 * DAY)
+
+      expect((await missed()).body).toEqual([])
+      expect((await missed('?days=30')).body).toHaveLength(1)
+    })
+
+    it('gives only one topic’s words, or those without a topic', async () => {
+      const travel = randomUUID()
+      const tram = await addWord('tram', travel)
+      const loose = await addWord('loose')
+      logAnswer(tram, false, HOUR)
+      logAnswer(loose, false, HOUR)
+
+      const terms = async (query: string) =>
+        (await missed(query)).body.map((entry: { word: { term: string } }) => entry.word.term)
+      expect(await terms(`?topic=${travel}`)).toEqual(['tram'])
+      expect(await terms('?topic=unsorted')).toEqual(['loose'])
+    })
+
+    it('leaves out another user’s words', async () => {
+      const bob = session.addUser('Bob')
+      const theirs = await addWord('theirs', null, bob.id)
+      logAnswer(theirs, false, HOUR)
+
+      expect((await missed()).body).toEqual([])
+    })
+
+    it.each(['0', '91', '2.5', 'week'])('answers 400 for ?days=%s', async (days) => {
+      const response = await request(app.getHttpServer()).get(`/reviews/missed?days=${days}`)
+      expect(response.status).toBe(400)
+      expect(response.body.message).toEqual([REVIEW_MESSAGES.daysNotWhole])
+    })
+  })
+
   describe('POST /reviews', () => {
     it("creates a new word's card and writes a log", async () => {
       const word = await addWord('apple')

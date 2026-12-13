@@ -7,6 +7,7 @@ import { paths } from '../../routes.ts'
 import { timeUntil, type ReviewResult } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
 import { GoalNote } from './GoalNote.tsx'
+import { MissedLink } from './MissedLink.tsx'
 import { sheetFrame } from './QuestionCard.tsx'
 
 interface SummaryProps {
@@ -24,6 +25,11 @@ interface SummaryProps {
   onRestart: () => void
   /** Starts a review of the missed words only. */
   onRetryMissed: () => void
+  /**
+   * The `topic` of the review, for the offer to review the words missed this week; undefined
+   * leaves the offer out (in a review of missed words, say).
+   */
+  missedTopic?: string | null
 }
 
 /**
@@ -56,6 +62,7 @@ export function Summary({
   saving,
   onRestart,
   onRetryMissed,
+  missedTopic,
 }: SummaryProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const firstTime = total - missed.length
@@ -146,6 +153,7 @@ export function Summary({
           Start again
         </button>
       </div>
+      {missedTopic !== undefined && <MissedLink topic={missedTopic} ready={!saving} />}
     </NotePaper>
   )
 }

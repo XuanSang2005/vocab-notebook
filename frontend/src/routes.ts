@@ -14,6 +14,14 @@ export const paths = {
   review: '/app/review',
   /** A test on one topic's words. `id` is a topic's id, or `unsorted`. */
   reviewTopic: (id: string) => `/app/review?topic=${encodeURIComponent(id)}`,
+  /** The words answered wrongly lately, to look over and review again. */
+  missed: '/app/review/missed',
+  /**
+   * A review of the words answered wrongly in the last `days` days, of every word or of one
+   * topic (`topic` is a topic's id, or `unsorted`).
+   */
+  reviewMissed: (days: number, topic?: string) =>
+    `/app/review?missed=${days}${topic ? `&topic=${encodeURIComponent(topic)}` : ''}`,
   /** The learner's statistics: reviews per day, right answers, where the words stand. */
   stats: '/app/stats',
   /** The topics that were shared, for anyone to read. */

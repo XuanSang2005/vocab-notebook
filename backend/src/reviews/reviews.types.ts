@@ -54,3 +54,16 @@ export interface WordMastery {
 
 /** GET /api/reviews/mastery: each word's mastery, keyed by the word's id. */
 export type MasteryMap = Record<string, WordMastery>
+
+/**
+ * One entry of GET /api/reviews/missed: a word answered wrongly at least once in the period,
+ * with where it stands now.
+ */
+export interface MissedWord {
+  word: Word
+  review: ReviewStatus
+  /** How many wrong answers it had in the period (every wrong answer counts, retries included). */
+  misses: number
+  /** When the latest of them was given. */
+  lastMissedAt: Date
+}

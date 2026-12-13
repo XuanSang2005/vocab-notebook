@@ -1,10 +1,15 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common'
 import { CurrentUser } from '../auth/session.decorators'
 import type { User } from '../auth/user.entity'
-import { DueQueryDto, MasteryQueryDto, ReviewQueryDto } from './dto/review-query.dto'
+import {
+  DueQueryDto,
+  MasteryQueryDto,
+  MissedQueryDto,
+  ReviewQueryDto,
+} from './dto/review-query.dto'
 import { RecordAnswersDto } from './dto/record-answers.dto'
 import { ReviewsService } from './reviews.service'
-import type { DueItem, MasteryMap, ReviewResult, ReviewSummary } from './reviews.types'
+import type { DueItem, MasteryMap, MissedWord, ReviewResult, ReviewSummary } from './reviews.types'
 
 /**
  * The HTTP routes for spaced repetition. Queries and bodies are checked against the DTO
@@ -37,6 +42,16 @@ export class ReviewsController {
   @Get('mastery')
   mastery(@CurrentUser() user: User, @Query() query: MasteryQueryDto): Promise<MasteryMap> {
     return this.reviewsService.mastery(user.id, query)
+  }
+
+  /**
+   * GET /api/reviews/missed?days=<n>&topic=<id|unsorted>: the words answered wrongly in the
+   * last `days` days (7 when left out, at most 90), the most missed first, each with how many
+   * times and when last.
+   */
+  @Get('missed')
+  missed(@CurrentUser() user: User, @Query() query: MissedQueryDto): Promise<MissedWord[]> {
+    return this.reviewsService.missed(user.id, query)
   }
 
   /**

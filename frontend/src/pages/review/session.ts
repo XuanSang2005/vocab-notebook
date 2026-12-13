@@ -1,4 +1,4 @@
-import type { DueItem } from '../../types/review.ts'
+import { REVIEW_LIMITS, type DueItem } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
 import { shuffle, type Question, type Random } from './quiz.ts'
 
@@ -16,6 +16,26 @@ export function parseScope(topicParam: string | null): Scope {
   if (topicParam === null || topicParam === '') return { kind: 'all' }
   if (topicParam === 'unsorted') return { kind: 'unsorted' }
   return { kind: 'topic', id: topicParam }
+}
+
+/** The `topic` value of the address for `scope`: a topic's id, `unsorted`, or null for every word. */
+export function scopeParam(scope: Scope): string | null {
+  return scope.kind === 'all' ? null : scope.kind === 'unsorted' ? 'unsorted' : scope.id
+}
+
+/**
+ * How many days back a review of missed words looks, from the `missed` value in the address:
+ * a whole number from 1 to 90. Null for anything else (then it is an ordinary review).
+ */
+export function parseMissedDays(missedParam: string | null): number | null {
+  if (missedParam === null || !/^\d+$/.test(missedParam)) return null
+  const days = Number(missedParam)
+  return days >= 1 && days <= REVIEW_LIMITS.missedDaysMax ? days : null
+}
+
+/** A period of days, for "in the last …": "day", "7 days". */
+export function dayLabel(days: number): string {
+  return days === 1 ? 'day' : `${days} days`
 }
 
 /** The words that belong to `scope`, in their original order. */

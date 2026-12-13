@@ -3,8 +3,9 @@ import { useLoad } from '../../api/useLoad.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { primaryButton } from '../../components/styles.ts'
 import { timeUntil } from '../../types/review.ts'
+import { MissedLink } from './MissedLink.tsx'
 import { sheetFrame } from './QuestionCard.tsx'
-import type { Scope } from './session.ts'
+import { scopeParam, type Scope } from './session.ts'
 
 interface CaughtUpProps {
   scope: Scope
@@ -47,6 +48,7 @@ export function CaughtUp({ scope, place, onPractise }: CaughtUpProps) {
       <button type="button" onClick={onPractise} className={`${primaryButton} mt-7 min-h-11`}>
         Practise anyway
       </button>
+      <MissedLink topic={scopeParam(scope)} />
     </NotePaper>
   )
 }
