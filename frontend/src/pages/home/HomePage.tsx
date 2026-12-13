@@ -173,18 +173,17 @@ export function HomePage() {
         />
       )}
 
-      <div className={showRail ? 'grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
-        <div className="flex min-w-0 flex-col gap-6">
-          <p
-            role="status"
-            aria-live="polite"
-            className={hasContent ? '-mb-2 text-sm text-ink-soft' : 'sr-only'}
-          >
-            {status}
-          </p>
+      {/* Above both columns, so the first topic card and the rail's first panel line up. */}
+      <p
+        role="status"
+        aria-live="polite"
+        className={hasContent ? '-mb-2 text-sm text-ink-soft' : 'sr-only'}
+      >
+        {status}
+      </p>
 
-          {content}
-        </div>
+      <div className={showRail ? 'grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]' : ''}>
+        <div className="flex min-w-0 flex-col gap-6">{content}</div>
 
         {showRail && <SideRail words={words} topics={topics} />}
       </div>
