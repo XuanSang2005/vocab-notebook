@@ -2,8 +2,248 @@
    put only theme tokens (@theme) and base element styles here. */
 @import 'tailwindcss';
 
+@theme {
+  /* Type: a soft serif for display, a quiet sans for reading, handwriting for margin notes. */
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+  --font-hand: 'Caveat Variable', 'Bradley Hand', cursive;
+
+  /* Paper and ink. */
+  --color-paper: #fffbf4;
+  --color-ink: #322c52;
+  --color-ink-soft: #686285;
+  --color-grape: #6d5ce8;
+
+  /* Pastel washes: backgrounds, cards, highlighter. */
+  --color-peach: #ffdcc8;
+  --color-butter: #ffefb3;
+  --color-mint: #cdf3de;
+  --color-sky: #d3e8ff;
+  --color-lilac: #e5dbff;
+  --color-rose: #ffd6e4;
+
+  /* The same hues as soft colour for giant decorative type. */
+  --color-coral: #ee8c6a;
+  --color-honey: #e3a92f;
+  --color-leaf: #56b98b;
+  --color-azure: #68a3ec;
+  --color-violet: #9a8bf4;
+  --color-blush: #ee86ad;
+
+  /* Deeper again, for coloured words that must be read (at least 3:1 on paper). */
+  --color-coral-deep: #e2673f;
+  --color-blush-deep: #e25a90;
+  --color-leaf-deep: #2f9e6d;
+  --color-violet-deep: #8573f0;
+
+  --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+
+  --animate-drift: drift 20s ease-in-out infinite alternate;
+  --animate-drift-slow: drift 32s ease-in-out infinite alternate-reverse;
+  --animate-bob: bob 7s ease-in-out infinite;
+  --animate-rise: rise 1s var(--ease-soft) both;
+  --animate-pop: pop 0.9s var(--ease-spring) both;
+  --animate-fade-up: fade-up 0.9s var(--ease-soft) both;
+  --animate-caret: caret 1s steps(1) infinite;
+  --animate-sheen: sheen 16s ease-in-out infinite alternate;
+  --animate-nudge: nudge 1.8s ease-in-out infinite;
+  --animate-blink: blink 5.5s infinite;
+  --animate-sway: sway 5s ease-in-out infinite alternate;
+  --animate-hop: hop 0.9s var(--ease-soft) both;
+  --animate-shake: shake 0.5s ease-in-out both;
+  --animate-visit: visit 3.4s var(--ease-soft) both;
+
+  @keyframes drift {
+    from {
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+    to {
+      transform: translate3d(7%, 9%, 0) scale(1.18);
+    }
+  }
+  @keyframes bob {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-12px) rotate(1.2deg);
+    }
+  }
+  @keyframes rise {
+    from {
+      translate: 0 150%;
+    }
+    to {
+      translate: 0 0;
+    }
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      scale: 0.8;
+      translate: 0 24px;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+      translate: 0 0;
+    }
+  }
+  /* A stroke of highlighter drawn from left to right (put origin-left on the element). */
+  @keyframes highlight {
+    from {
+      scale: 0 1;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      translate: 0 18px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes sheen {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: -55% 0;
+    }
+  }
+  @keyframes blink {
+    0%,
+    95%,
+    100% {
+      scale: 1 1;
+    }
+    97.5% {
+      scale: 1 0.1;
+    }
+  }
+  @keyframes sway {
+    from {
+      rotate: -1.5deg;
+    }
+    to {
+      rotate: 1.5deg;
+    }
+  }
+  @keyframes hop {
+    0%,
+    55%,
+    100% {
+      translate: 0 0;
+    }
+    30% {
+      translate: 0 -36px;
+    }
+    75% {
+      translate: 0 -14px;
+    }
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      rotate: 0deg;
+    }
+    20% {
+      rotate: -4deg;
+    }
+    40% {
+      rotate: 4deg;
+    }
+    60% {
+      rotate: -3deg;
+    }
+    80% {
+      rotate: 2deg;
+    }
+  }
+  @keyframes nudge {
+    0%,
+    100% {
+      translate: 0 0;
+    }
+    50% {
+      translate: 0 6px;
+    }
+  }
+  /* Comes up from below its own bottom edge, stays, and goes back down. */
+  @keyframes visit {
+    0%,
+    100% {
+      translate: 0 110%;
+    }
+    14%,
+    84% {
+      translate: 0 0;
+    }
+  }
+}
+
+/* `short:` styles apply on viewports with little height, such as small laptops. */
+@custom-variant short (@media (max-height: 760px));
+
 @layer base {
   body {
     @apply bg-white text-slate-700 antialiased dark:bg-slate-950 dark:text-slate-300;
+  }
+
+  /* The landing page is always light, whatever the system theme. */
+  html:has([data-paper]) {
+    color-scheme: light;
+    scroll-behavior: smooth;
+  }
+  body:has([data-paper]) {
+    @apply bg-paper text-ink;
+  }
+
+  /* No rubber-band scrolling: the page stops at its top and bottom edges instead of being
+     pulled past them (which showed empty space above the top bar and under the last row). */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* While a pop-up is open the page behind it must not scroll. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
+  /* Fraunces: rounder terminals everywhere, the quirky letterforms on italics only. */
+  .font-display {
+    font-variation-settings: 'SOFT' 100;
+  }
+  .font-display em,
+  em.font-display {
+    font-variation-settings:
+      'SOFT' 100,
+      'WONK' 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

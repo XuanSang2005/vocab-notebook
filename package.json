@@ -18,7 +18,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
-    "migration:run": "npm run migration:run -w backend"
+    "migration:run": "npm run migration:run -w backend",
+    "set-key": "node scripts/set-api-key.mjs",
+    "make-icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
