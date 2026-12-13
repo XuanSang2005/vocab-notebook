@@ -3,9 +3,10 @@
 @import 'tailwindcss';
 
 @theme {
-  /* Type: a soft serif for display, a quiet sans for reading, handwriting for margin notes. */
+  /* Type: a classic serif for display, a quiet sans for reading, handwriting for margin notes.
+     Georgia ships with macOS, iOS and Windows; elsewhere the system serif stands in. */
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Fraunces Variable', ui-serif, Georgia, serif;
+  --font-display: Georgia, 'Times New Roman', serif;
   --font-hand: 'Caveat Variable', 'Bradley Hand', cursive;
 
   /* Paper and ink. */
@@ -221,17 +222,6 @@
   /* While a pop-up is open the page behind it must not scroll. */
   html:has(dialog[open]) {
     overflow: hidden;
-  }
-
-  /* Fraunces: rounder terminals everywhere, the quirky letterforms on italics only. */
-  .font-display {
-    font-variation-settings: 'SOFT' 100;
-  }
-  .font-display em,
-  em.font-display {
-    font-variation-settings:
-      'SOFT' 100,
-      'WONK' 1;
   }
 
   @media (prefers-reduced-motion: reduce) {
