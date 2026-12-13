@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { AGENT_CONNECTED, practiceQuestions } from '../../api/agent.ts'
+import { AGENT_CONNECTED } from '../../api/agent.ts'
 import { reviewsApi } from '../../api/reviews.ts'
 import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
@@ -27,9 +27,10 @@ import {
   type RecordedAnswer,
 } from './progress.ts'
 import { itemKey, levelOf, pendingItems, planQuiz, settlePending, type Level } from './plan.ts'
+import { forgetPrepared, PREPARE_AT_ONCE, preparedFor, written } from './prepared.ts'
 import { Progress } from './Progress.tsx'
 import { sheetFrame, type Outcome } from './QuestionCard.tsx'
-import { availableKinds, retryQuestion, shuffle, type LocalKind } from './quiz.ts'
+import { availableKinds, isWrittenKind, retryQuestion, shuffle, type LocalKind } from './quiz.ts'
 import { ReviewCard } from './ReviewCard.tsx'
 import {
   answer,
@@ -276,17 +277,21 @@ function wordsStillThere(review: ReviewState, pool: Word[]): boolean {
   )
 }
 
-/** How many questions Penny is asked to write at a time: few, so the first ones come quickly. */
-const WRITE_AT_ONCE = 4
-
-/** The questions about `words`, in a new random order. */
+/**
+ * The questions about `words`, in a new random order. Those Penny wrote ahead of the review
+ * (see prepared.ts) are used as they are.
+ */
 function quizFor(
   words: Word[],
   levels: Record<string, Level>,
   pool: Word[],
   kinds: readonly LocalKind[],
 ) {
-  return planQuiz(shuffle(words), levels, pool, { kinds, ai: AGENT_CONNECTED })
+  return planQuiz(shuffle(words), levels, pool, {
+    kinds,
+    ai: AGENT_CONNECTED,
+    prepared: preparedFor,
+  })
 }
 
 /** A new review of `deck`. */
@@ -456,29 +461,29 @@ function ReviewSession({
     if (batch.length > 0) deliver(batch).catch(() => undefined)
   }, [dropped])
 
-  // Penny writes the questions that are pending, a few at a time. Each one she writes takes
-  // its place in the queue; one she cannot write (or all, when she cannot be reached) becomes
-  // a question of the app's own. A question already asked for is not asked for again.
+  // The questions that are pending, a few at a time: those Penny started writing before the
+  // page opened are waited for, the others asked for (see prepared.ts). Each one she writes
+  // takes its place in the queue; one she cannot write becomes a question of the app's own.
+  // A question already waited for is not waited for again.
   const asking = useRef(new Set<string>())
   const queue = review?.session.queue
   useEffect(() => {
     if (!queue) return
     const items = pendingItems(queue).filter(
-      (item) => !asking.current.has(itemKey(item.wordId, item.kind)),
+      (item) => !asking.current.has(itemKey(item.word.id, item.kind)),
     )
-    for (let start = 0; start < items.length; start += WRITE_AT_ONCE) {
-      const chunk = items.slice(start, start + WRITE_AT_ONCE)
-      const keys = chunk.map((item) => itemKey(item.wordId, item.kind))
+    for (let start = 0; start < items.length; start += PREPARE_AT_ONCE) {
+      const chunk = items.slice(start, start + PREPARE_AT_ONCE)
+      const keys = chunk.map((item) => itemKey(item.word.id, item.kind))
       for (const key of keys) asking.current.add(key)
 
-      const settle = (written: Parameters<typeof settlePending>[2]) => {
+      void written(chunk).then((done) => {
         for (const key of keys) asking.current.delete(key)
         const now = latest.current
         if (!now) return
-        const settled = settlePending(now.session.queue, chunk, written, pool)
+        const settled = settlePending(now.session.queue, chunk, done, pool)
         commit({ ...now, session: { ...now.session, queue: settled } })
-      }
-      practiceQuestions(chunk).then(settle, () => settle(null))
+      })
     }
   }, [queue, pool, commit])
 
@@ -550,6 +555,8 @@ function ReviewSession({
       ],
     }
     commit(next)
+    // A question Penny wrote is used once: the next review gets a new one.
+    if (isWrittenKind(asked.kind)) forgetPrepared(asked.word.id, asked.kind)
     // A batch every few answers, everything at the end, and at once after a failure.
     const waiting = next.answers.filter((one) => !one.sent).length
     if (waiting >= SEND_EVERY || next.session.queue.length === 0 || saveFailed) flush()
@@ -606,7 +613,7 @@ function ReviewSession({
               const now = latest.current
               const asked = now?.session.queue.at(0)
               if (!now || asked?.kind !== 'pending') return
-              const item = [{ wordId: asked.word.id, kind: asked.want }]
+              const item = [{ word: asked.word, kind: asked.want }]
               const settled = settlePending(now.session.queue, item, null, pool)
               commit({ ...now, session: { ...now.session, queue: settled } })
             }}

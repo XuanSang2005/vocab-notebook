@@ -10,6 +10,7 @@ import { LandingPage } from './pages/landing/LandingPage.tsx'
 import { LoginPage } from './pages/login/LoginPage.tsx'
 import { NotFoundPage } from './pages/not-found/NotFoundPage.tsx'
 import { MissedPage } from './pages/review/MissedPage.tsx'
+import { PrepareReview } from './pages/review/PrepareReview.tsx'
 import { ReviewPage } from './pages/review/ReviewPage.tsx'
 import { StatsPage } from './pages/stats/StatsPage.tsx'
 import { TopicPage } from './pages/topic/TopicPage.tsx'
@@ -29,15 +30,18 @@ export function App() {
       <Route path={paths.login} element={<LoginPage />} />
       <Route element={<AppShell />}>
         <Route element={<RequireSignIn />}>
-          <Route path={paths.notebook} element={<HomePage />} />
-          <Route path={paths.topic(':id')} element={<TopicPage />} />
-          <Route path={paths.word(':id')} element={<WordDetailPage />} />
-          <Route path={paths.editWord(':id')} element={<WordFormPage />} />
-          <Route path={paths.review} element={<ReviewPage />} />
-          <Route path={paths.missed} element={<MissedPage />} />
-          <Route path={paths.capture} element={<CapturePage />} />
-          <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
-          <Route path={paths.stats} element={<StatsPage />} />
+          {/* Penny writes the next review's questions while the learner is elsewhere. */}
+          <Route element={<PrepareReview />}>
+            <Route path={paths.notebook} element={<HomePage />} />
+            <Route path={paths.topic(':id')} element={<TopicPage />} />
+            <Route path={paths.word(':id')} element={<WordDetailPage />} />
+            <Route path={paths.editWord(':id')} element={<WordFormPage />} />
+            <Route path={paths.review} element={<ReviewPage />} />
+            <Route path={paths.missed} element={<MissedPage />} />
+            <Route path={paths.capture} element={<CapturePage />} />
+            <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
+            <Route path={paths.stats} element={<StatsPage />} />
+          </Route>
         </Route>
         <Route path={paths.library} element={<LibraryPage />} />
         <Route path={paths.libraryTopic(':id')} element={<LibraryTopicPage />} />

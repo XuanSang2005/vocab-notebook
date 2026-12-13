@@ -48,7 +48,7 @@ export type AiKind = (typeof AI_KINDS)[number]
 export type Kind = LocalKind | AiKind
 
 /** True for the kinds Penny writes beforehand. */
-export function isWrittenKind(kind: Kind): kind is WrittenKind {
+export function isWrittenKind(kind: Question['kind']): kind is WrittenKind {
   return kind === 'context-blank' || kind === 'pick-usage' || kind === 'translate'
 }
 

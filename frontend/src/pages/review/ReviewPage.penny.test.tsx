@@ -8,6 +8,7 @@ import { topicsApi } from '../../api/topics.ts'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import type { DueItem, QuizAnswer, ReviewResult, ReviewStateName } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
+import { clearPrepared, prepare } from './prepared.ts'
 import { forgetDeliveries } from './progress.ts'
 import { ReviewPage } from './ReviewPage.tsx'
 
@@ -68,6 +69,7 @@ function renderReview() {
 
 beforeEach(() => {
   forgetDeliveries()
+  clearPrepared()
   for (const mock of [listWords, listDue, record, write, grade]) mock.mockReset()
   listWords.mockResolvedValue(WORDS)
   vi.mocked(topicsApi.list).mockResolvedValue([])
@@ -319,5 +321,75 @@ describe('ReviewPage with Penny', () => {
       typo: true,
     })
     expect(sentAnswers()[1]).toMatchObject({ wordId: 'h1', kind: 'type-term', correct: true })
+  })
+  describe('questions Penny wrote before the page opened', () => {
+    const blank = {
+      wordId: 'k1',
+      kind: 'context-blank' as const,
+      parts: ['She reads blogs to ', ' new phones.'],
+      answer: 'keep up with',
+    }
+
+    it('asks a written one at once, without asking Penny again', async () => {
+      const user = userEvent.setup()
+      // Not the kind the review would choose itself (that is context-blank, first in turn).
+      const usage = {
+        wordId: 'k1',
+        kind: 'pick-usage' as const,
+        options: [
+          { sentence: 'I keep up with the news.', note: 'Đúng.' },
+          { sentence: 'I keep up the news with.', note: 'Sai.' },
+          { sentence: 'I keep with up the news.', note: 'Sai.' },
+        ],
+        answer: 0,
+      }
+      write.mockResolvedValue([usage])
+      prepare([{ word: KEEP_UP, kind: 'pick-usage' }])
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+      await Promise.resolve()
+      listDue.mockResolvedValue([at('learning', KEEP_UP)])
+
+      renderReview()
+
+      expect(await screen.findByText('which sentence is right?')).toBeInTheDocument()
+      expect(write).toHaveBeenCalledTimes(1)
+
+      // Answered, it is used up: the next review of the word gets a new question.
+      write.mockResolvedValue([blank])
+      await user.click(screen.getByRole('button', { name: 'I keep up with the news.' }))
+      await user.click(screen.getByRole('button', { name: 'See the result' }))
+      await user.click(screen.getByRole('button', { name: 'Start again' }))
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+      expect(await screen.findByText('fill in the gap')).toBeInTheDocument()
+    })
+
+    it('waits for one still being written instead of asking again', async () => {
+      let finish: (questions: (typeof blank)[]) => void = () => {}
+      write.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+      prepare([{ word: KEEP_UP, kind: 'context-blank' }])
+      listDue.mockResolvedValue([at('learning', KEEP_UP)])
+
+      renderReview()
+      expect(await screen.findByText('Penny is writing a question about this word…')).toBeVisible()
+
+      finish([blank])
+      expect(await screen.findByText('fill in the gap')).toBeInTheDocument()
+      expect(write).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not use a question written about an older text of the word', async () => {
+      write.mockResolvedValue([blank])
+      prepare([{ word: KEEP_UP, kind: 'context-blank' }])
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+      const edited = { ...KEEP_UP, meaning: 'stay informed' }
+      listWords.mockResolvedValue([edited, HOOD, LAYOVER, GIDDY])
+      listDue.mockResolvedValue([at('learning', edited)])
+      write.mockReturnValue(new Promise(() => {}))
+
+      renderReview()
+
+      expect(await screen.findByText('Penny is writing a question about this word…')).toBeVisible()
+      expect(write).toHaveBeenCalledTimes(2)
+    })
   })
 })
