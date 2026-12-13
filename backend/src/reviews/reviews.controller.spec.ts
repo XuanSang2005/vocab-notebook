@@ -97,6 +97,42 @@ describe('ratingFor (how a quiz answer becomes an FSRS rating)', () => {
       Rating.Easy,
     ],
     [
+      'right pick-usage answer after 30 s is still Good (it has three sentences to read)',
+      { correct: true, kind: 'pick-usage', ms: 30_000 },
+      Rating.Good,
+    ],
+    [
+      'right pick-usage answer after more than 40 s is Hard',
+      { correct: true, kind: 'pick-usage', ms: 40_001 },
+      Rating.Hard,
+    ],
+    [
+      'right context-blank answer in 8 s is Easy (a new sentence to read first)',
+      { correct: true, kind: 'context-blank', ms: 8000 },
+      Rating.Easy,
+    ],
+    [
+      'right context-blank answer in 10 s is Good',
+      { correct: true, kind: 'context-blank', ms: 10_000 },
+      Rating.Good,
+    ],
+    [
+      'right written sentence is Good, even a fast one',
+      { correct: true, kind: 'write-sentence', ms: 2000 },
+      Rating.Good,
+    ],
+    [
+      'right translation with a small mistake is Hard',
+      { correct: true, kind: 'translate', ms: 20_000, typo: true },
+      Rating.Hard,
+    ],
+    ['wrong translation is Again', { correct: false, kind: 'translate', ms: 20_000 }, Rating.Again],
+    [
+      'a kind named like a built-in property counts as recognition',
+      { correct: true, kind: 'constructor', ms: 4000 },
+      Rating.Good,
+    ],
+    [
       'unknown kind counts as recognition (fast: Good, not Easy)',
       { correct: true, kind: 'match-pairs', ms: 1000 },
       Rating.Good,

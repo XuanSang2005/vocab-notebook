@@ -566,4 +566,378 @@ describe('the agent routes', () => {
       expect(create).not.toHaveBeenCalled()
     })
   })
+  describe('POST /agent/practice-questions', () => {
+    const practice = (body: object) =>
+      request(app.getHttpServer()).post('/agent/practice-questions').send(body)
+
+    /** One of the signed-in user's words. */
+    async function addWord(fields: { term: string; meaning: string; example?: string }) {
+      return app.get(WordsService).create(session.user!.id, { tags: [], ...fields })
+    }
+
+    /** An item of the AI's answer, every field empty but those given. */
+    const item = (fields: object) => ({
+      sentence: '',
+      answer: '',
+      correct: '',
+      correctNote: '',
+      wrong: [],
+      vietnamese: '',
+      reference: '',
+      ...fields,
+    })
+
+    it('returns the questions the AI wrote, one per item, in the order asked', async () => {
+      const keepUp = await addWord({
+        term: 'keep up with',
+        meaning: 'stay up to date',
+        example: 'I read the news to keep up with technology.',
+      })
+      const hood = await addWord({ term: 'under the hood', meaning: 'how it works inside' })
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              item({
+                index: 1,
+                correct: 'The app looks simple, but a lot happens under the hood.',
+                correctNote: 'Đúng: "under the hood" là phần bên trong.',
+                wrong: [
+                  { sentence: 'She put her keys under the hood of the table.', why: 'Sai nghĩa.' },
+                  { sentence: 'He explained the hood under of the app.', why: 'Sai trật tự.' },
+                ],
+              }),
+              item({
+                index: 0,
+                sentence: 'She reads blogs every day to keep up with new phones.',
+                answer: 'keep up with',
+              }),
+              item({ index: 2, vietnamese: 'Tôi cố theo kịp tin tức.', reference: 'x' }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({
+        items: [
+          { wordId: keepUp.id, kind: 'context-blank' },
+          { wordId: hood.id, kind: 'pick-usage' },
+        ],
+      })
+
+      expect(response.status).toBe(200)
+      const [blank, usage] = response.body.questions
+      expect(response.body.questions).toHaveLength(2)
+      expect(blank).toEqual({
+        wordId: keepUp.id,
+        kind: 'context-blank',
+        parts: ['She reads blogs every day to ', ' new phones.'],
+        answer: 'keep up with',
+      })
+      expect(usage.wordId).toBe(hood.id)
+      expect(usage.kind).toBe('pick-usage')
+      expect(usage.options).toHaveLength(3)
+      expect(usage.options[usage.answer].sentence).toBe(
+        'The app looks simple, but a lot happens under the hood.',
+      )
+
+      // Both words go to the AI as data, with their place and kind, in one call.
+      expect(create).toHaveBeenCalledTimes(1)
+      const sent = create.mock.calls[0][0]
+      expect(sent.model).toBe('claude-haiku-5-5')
+      expect(sent.system).toContain('never reuse the learner')
+      expect(sent.messages[0].content).toBe(
+        [
+          '<item index="0" kind="context-blank">',
+          '<term>keep up with</term>',
+          '<meaning>stay up to date</meaning>',
+          '<learner_example>I read the news to keep up with technology.</learner_example>',
+          '</item>',
+          '<item index="1" kind="pick-usage">',
+          '<term>under the hood</term>',
+          '<meaning>how it works inside</meaning>',
+          '</item>',
+        ].join('\n'),
+      )
+      expect(sent.output_config.format.type).toBe('json_schema')
+    })
+
+    it('leaves out a question that is not usable', async () => {
+      const word = await addWord({
+        term: 'layover',
+        meaning: 'a short stop between flights',
+        example: 'We had a long layover in Doha.',
+      })
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              // The learner's own example again.
+              item({ index: 0, sentence: 'We had a long  layover in Doha.', answer: 'layover' }),
+              // The answer is not in the sentence.
+              item({ index: 1, sentence: 'Our flight stopped in Doha.', answer: 'layover' }),
+              // Only one wrong sentence.
+              item({
+                index: 2,
+                correct: 'A two-hour layover.',
+                wrong: [{ sentence: 'I layover.', why: 'Sai.' }],
+              }),
+              // A translation without its reference.
+              item({ index: 3, vietnamese: 'Chúng tôi dừng ở Doha.' }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({
+        items: [
+          { wordId: word.id, kind: 'context-blank' },
+          { wordId: word.id, kind: 'context-blank' },
+          { wordId: word.id, kind: 'pick-usage' },
+          { wordId: word.id, kind: 'translate' },
+        ],
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([])
+    })
+
+    it('never asks about another user’s word', async () => {
+      const theirs = await app.get(WordsService).create('00000000-0000-4000-8000-000000000000', {
+        term: 'secret',
+        meaning: 'not yours',
+        tags: [],
+      })
+
+      const response = await practice({ items: [{ wordId: theirs.id, kind: 'translate' }] })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([])
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('returns no questions when the AI answer is cut off', async () => {
+      const word = await addWord({ term: 'giddy', meaning: 'dizzy with happiness' })
+      create.mockResolvedValue(answer('{"items":[{"index":0', 'max_tokens'))
+
+      const response = await practice({ items: [{ wordId: word.id, kind: 'translate' }] })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([])
+    })
+
+    it('answers 503 when the AI cannot be reached', async () => {
+      const word = await addWord({ term: 'giddy', meaning: 'dizzy with happiness' })
+      create.mockRejectedValue(new Anthropic.APIConnectionError({ message: 'offline' }))
+
+      const response = await practice({ items: [{ wordId: word.id, kind: 'translate' }] })
+
+      expect(response.status).toBe(503)
+    })
+
+    it('answers 401 to a signed-out visitor and never calls the AI', async () => {
+      session.user = null
+
+      const response = await practice({
+        items: [{ wordId: '00000000-0000-4000-8000-000000000001', kind: 'translate' }],
+      })
+
+      expect(response.status).toBe(401)
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['no items', {}, 'Items are required.'],
+      ['an empty list', { items: [] }, 'Ask for at least one question.'],
+      [
+        'too many items',
+        {
+          items: Array.from({ length: 9 }, () => ({
+            wordId: '00000000-0000-4000-8000-000000000001',
+            kind: 'translate',
+          })),
+        },
+        'Ask for at most 8 questions at a time.',
+      ],
+      [
+        'an unknown kind',
+        { items: [{ wordId: '00000000-0000-4000-8000-000000000001', kind: 'write-sentence' }] },
+        'The kind must be one of: context-blank, pick-usage, translate.',
+      ],
+      [
+        'a word id that is not a uuid',
+        { items: [{ wordId: 'abc', kind: 'translate' }] },
+        'Each question needs the id of its word (wordId).',
+      ],
+    ])('answers 400 for %s', async (_case, body, message) => {
+      const response = await practice(body)
+
+      expect(response.status).toBe(400)
+      expect([response.body.message].flat().join(' ')).toContain(message)
+      expect(create).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /agent/grade-sentence', () => {
+    const gradeSentence = (body: object) =>
+      request(app.getHttpServer()).post('/agent/grade-sentence').send(body)
+
+    async function keepUp() {
+      return app.get(WordsService).create(session.user!.id, {
+        term: 'keep up with',
+        meaning: 'stay up to date',
+        tags: [],
+      })
+    }
+
+    it('returns the verdict, the note and a better version', async () => {
+      const word = await keepUp()
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            verdict: 'minor',
+            feedback: ' Dùng đúng "keep up with", nhưng thiếu "the". ',
+            better: 'I read blogs to keep up with the news.',
+          }),
+        ),
+      )
+
+      const response = await gradeSentence({
+        wordId: word.id,
+        kind: 'write-sentence',
+        answer: '  I read blogs to keep up with news. ',
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({
+        verdict: 'minor',
+        feedback: 'Dùng đúng "keep up with", nhưng thiếu "the".',
+        better: 'I read blogs to keep up with the news.',
+      })
+      const sent = create.mock.calls[0][0]
+      expect(sent.system).toContain('You grade one answer')
+      expect(sent.messages[0].content).toBe(
+        [
+          '<term>keep up with</term>',
+          '<meaning>stay up to date</meaning>',
+          '<task>write-sentence</task>',
+          '<learner_sentence>I read blogs to keep up with news.</learner_sentence>',
+        ].join('\n'),
+      )
+    })
+
+    it('sends the Vietnamese sentence of a translation, and drops a "better" that changes nothing', async () => {
+      const word = await keepUp()
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            verdict: 'correct',
+            feedback: 'Rất tốt.',
+            better: 'I try to keep up with the news.',
+          }),
+        ),
+      )
+
+      const response = await gradeSentence({
+        wordId: word.id,
+        kind: 'translate',
+        answer: 'I try to keep up with the news.',
+        source: 'Tôi cố theo kịp tin tức.',
+      })
+
+      expect(response.body).toEqual({ verdict: 'correct', feedback: 'Rất tốt.', better: '' })
+      expect(create.mock.calls[0][0].messages[0].content).toContain(
+        '<task>translate</task>\n<vietnamese>Tôi cố theo kịp tin tức.</vietnamese>',
+      )
+    })
+
+    it('answers 404 for a word the user does not have, without calling the AI', async () => {
+      const response = await gradeSentence({
+        wordId: '00000000-0000-4000-8000-000000000001',
+        kind: 'write-sentence',
+        answer: 'Hello.',
+      })
+
+      expect(response.status).toBe(404)
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('answers 422 when the AI declines', async () => {
+      const word = await keepUp()
+      create.mockResolvedValue({ stop_reason: 'refusal', content: [] })
+
+      const response = await gradeSentence({
+        wordId: word.id,
+        kind: 'write-sentence',
+        answer: 'Hi.',
+      })
+
+      expect(response.status).toBe(422)
+    })
+
+    it.each([
+      ['not JSON', answer('correct')],
+      [
+        'an unknown verdict',
+        answer(JSON.stringify({ verdict: 'great', feedback: 'x', better: '' })),
+      ],
+      ['no feedback', answer(JSON.stringify({ verdict: 'correct', feedback: ' ', better: '' }))],
+      ['an answer cut off', answer('{"verdict":"corr', 'max_tokens')],
+    ])('answers 502 for %s', async (_case, reply) => {
+      const word = await keepUp()
+      create.mockResolvedValue(reply)
+
+      const response = await gradeSentence({
+        wordId: word.id,
+        kind: 'write-sentence',
+        answer: 'Hi.',
+      })
+
+      expect(response.status).toBe(502)
+      expect(response.body.message).toBe(
+        'The helper could not grade this sentence. Try again in a moment.',
+      )
+    })
+
+    it.each([
+      ['an empty sentence', { kind: 'write-sentence', answer: '   ' }, 'Write a sentence first.'],
+      [
+        'a translation without its Vietnamese sentence',
+        { kind: 'translate', answer: 'I try.' },
+        'A translation needs the Vietnamese sentence it translates (source).',
+      ],
+      [
+        'a sentence that is too long',
+        { kind: 'write-sentence', answer: 'a'.repeat(501) },
+        'The sentence must be at most 500 characters.',
+      ],
+      [
+        'a kind that is not graded',
+        { kind: 'pick-usage', answer: 'I try.' },
+        'The kind must be one of: translate, write-sentence.',
+      ],
+    ])('answers 400 for %s', async (_case, fields, message) => {
+      const response = await gradeSentence({
+        wordId: '00000000-0000-4000-8000-000000000001',
+        ...fields,
+      })
+
+      expect(response.status).toBe(400)
+      expect([response.body.message].flat().join(' ')).toContain(message)
+      expect(create).not.toHaveBeenCalled()
+    })
+
+    it('answers 401 to a signed-out visitor and never calls the AI', async () => {
+      session.user = null
+
+      const response = await gradeSentence({
+        wordId: '00000000-0000-4000-8000-000000000001',
+        kind: 'write-sentence',
+        answer: 'Hi.',
+      })
+
+      expect(response.status).toBe(401)
+      expect(create).not.toHaveBeenCalled()
+    })
+  })
 })

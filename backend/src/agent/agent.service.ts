@@ -34,6 +34,23 @@ import { AI_CLIENT } from './ai-client'
 import type { ChatMessageDto } from './dto/chat.dto'
 import type { CheckWordDto } from './dto/check-word.dto'
 import type { FillWordDto } from './dto/fill-word.dto'
+import type { GradeSentenceDto } from './dto/grade-sentence.dto'
+import type { PracticeItemDto } from './dto/practice-questions.dto'
+import {
+  describeGrading,
+  describeItems,
+  GRADE_FORMAT,
+  GRADE_INSTRUCTIONS,
+  QUESTIONS_FORMAT,
+  QUESTIONS_INSTRUCTIONS,
+} from './practice.prompt'
+import {
+  PRACTICE_MESSAGES,
+  readGrade,
+  readQuestions,
+  type SentenceGrade,
+  type WrittenQuestion,
+} from './practice.rules'
 
 /**
  * The model behind Penny: Claude Haiku, the fast and inexpensive one, which suits short
@@ -163,6 +180,72 @@ export class AgentService {
     }
     if (fill === 'not-english') throw new UnprocessableEntityException(FILL_MESSAGES.notAWord)
     return fill
+  }
+
+  /**
+   * Review questions about `userId`'s words that test whether they can be used: a new sentence
+   * with the word left out, three sentences to pick the good one from, a Vietnamese sentence
+   * to translate. One call for all of them. A question the AI did not write well is left out,
+   * and so is one about a word the user does not have; the review asks another kind instead.
+   */
+  async practiceQuestions(userId: string, items: PracticeItemDto[]): Promise<WrittenQuestion[]> {
+    const words = new Map((await this.words.findAll(userId)).map((word) => [word.id, word]))
+    const asked = items.flatMap(({ wordId, kind }) => {
+      const word = words.get(wordId)
+      return word ? [{ wordId, kind, example: word.example, word }] : []
+    })
+    if (asked.length === 0) return []
+
+    const response = await this.ask(() =>
+      this.ai.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        // Wrong-but-plausible sentences take some care; these are written ahead, off screen.
+        output_config: { effort: 'medium', format: QUESTIONS_FORMAT },
+        system: QUESTIONS_INSTRUCTIONS,
+        messages: [{ role: 'user', content: describeItems(asked) }],
+      }),
+    )
+
+    if (response.stop_reason !== 'end_turn') {
+      this.logger.warn(`The AI wrote no review questions (stop: ${response.stop_reason}).`)
+      return []
+    }
+    return readQuestions(textOf(response), asked)
+  }
+
+  /**
+   * How good a sentence is that the learner wrote with one of their words (their own, or a
+   * translation of `source`). Throws NotFoundException (404) for a word they do not have,
+   * UnprocessableEntityException (422) when the AI declines and BadGatewayException (502)
+   * when its answer cannot be used.
+   */
+  async gradeSentence(
+    userId: string,
+    { wordId, kind, answer, source }: GradeSentenceDto,
+  ): Promise<SentenceGrade> {
+    const word = await this.words.findOne(userId, wordId)
+
+    const response = await this.ask(() =>
+      this.ai.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        // The learner waits for this one: keep it quick.
+        output_config: { effort: 'low', format: GRADE_FORMAT },
+        system: GRADE_INSTRUCTIONS,
+        messages: [{ role: 'user', content: describeGrading(word, kind, answer, source ?? null) }],
+      }),
+    )
+
+    if (response.stop_reason === 'refusal') {
+      throw new UnprocessableEntityException(PRACTICE_MESSAGES.declined)
+    }
+    const grade = response.stop_reason === 'end_turn' ? readGrade(textOf(response), answer) : null
+    if (grade === null) {
+      this.logger.warn(`The AI gave an unusable grade (stop: ${response.stop_reason}).`)
+      throw new BadGatewayException(PRACTICE_MESSAGES.badGrade)
+    }
+    return grade
   }
 
   /**

@@ -6,33 +6,12 @@ import { cancelSpeech, useSpeech } from '../../hooks/useSpeech.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { BooCrowd } from './BooCrowd.tsx'
-import { grade, type Kind, type Question, type Response } from './quiz.ts'
+import { firstLetters, promptStyle, rightText, TASKS, wrongText } from './card.ts'
+import { grade, type Question, type Response } from './quiz.ts'
 import { spellingDiff, type Segment, type TypedGrade } from './spelling.ts'
 
 /** The shadow and outline every sheet on this page has. */
 export const sheetFrame = 'shadow-[0_40px_80px_-50px_rgba(109,92,232,0.55)] ring-1 ring-ink/5'
-
-/** What each kind of question asks for, written in the corner of the card. */
-const TASKS: Record<Kind, string> = {
-  'choose-meaning': 'pick the meaning',
-  'type-term': 'type the word',
-  'true-false': 'true or false?',
-  'fill-blank': 'fill in the blank',
-  'choose-term': 'pick the word',
-  unscramble: 'unscramble the letters',
-  'listen-type': 'listen and type',
-}
-
-/**
- * The text a question asks about, a term or a meaning: the same size in every kind of
- * question, so the page does not jump between large and small from one card to the next.
- */
-const promptStyle =
-  'font-display text-2xl leading-snug tracking-tight wrap-anywhere whitespace-pre-line md:text-3xl'
-
-/** Text colours for a right and a wrong answer, dark enough to read on every paper colour. */
-const rightText = 'text-[#1d7a50]'
-const wrongText = 'text-[#b3261e]'
 
 interface QuestionCardProps {
   question: Question
@@ -87,8 +66,14 @@ export function QuestionCard({
   const answered = given !== null
   const correct = answered && result !== 'wrong'
   const slip = answered && result === 'close'
-  /** For a slip: the letters that were off, in the term and in the answer. */
-  const diff = slip && typeof given === 'string' ? spellingDiff(given, word) : null
+  /** For a slip: the letters that were off, in the term (as the sentence uses it) and in the answer. */
+  const diff =
+    slip && typeof given === 'string'
+      ? spellingDiff(
+          given,
+          question.kind === 'context-blank' ? { ...word, term: question.answer } : word,
+        )
+      : null
   // A wrong answer is booed. Giving up ("I don't know", an empty answer) is not.
   const booed = answered && !correct && given !== ''
 
@@ -140,6 +125,38 @@ export function QuestionCard({
                 </li>
               ))}
             </ul>
+          ) : question.kind === 'pick-usage' ? (
+            <>
+              <ul aria-label="Answers" className="grid gap-3.5">
+                {question.options.map((option, index) => (
+                  // The options never change order, so their place is a safe key.
+                  <li key={index}>
+                    <Choice
+                      isAnswer={index === question.answer}
+                      picked={given === String(index)}
+                      answered={answered}
+                      onPick={() => give(String(index))}
+                    >
+                      {option.sentence}
+                    </Choice>
+                    {answered && option.note && (
+                      <p className="mt-1.5 px-4 text-sm leading-snug wrap-anywhere text-ink/75">
+                        {option.note}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {!answered && (
+                <button
+                  type="button"
+                  onClick={() => give('')}
+                  className={`${quietButton} mt-4 min-h-11`}
+                >
+                  I don’t know
+                </button>
+              )}
+            </>
           ) : question.kind === 'true-false' ? (
             <div role="group" aria-label="Answers" className="grid max-w-sm grid-cols-2 gap-3.5">
               {[true, false].map((value) => (
@@ -160,7 +177,13 @@ export function QuestionCard({
               focusOnMount={focusOnMount}
               given={typeof given === 'string' ? given : null}
               correct={correct}
-              placeholder={question.kind === 'listen-type' ? 'Type what you hear' : 'Type the word'}
+              placeholder={
+                question.kind === 'listen-type'
+                  ? 'Type what you hear'
+                  : question.kind === 'context-blank'
+                    ? 'Type the missing word'
+                    : 'Type the word'
+              }
               onAnswer={give}
             />
           )}
@@ -179,13 +202,32 @@ export function QuestionCard({
                       ? 'Here is the answer'
                       : 'Not quite'}
               </p>
+              {question.kind === 'context-blank' && (
+                <p className="mt-2 text-lg leading-snug wrap-anywhere">
+                  {question.parts.map((part, index) => (
+                    // The parts never change order, so their place is a safe key.
+                    <span key={index}>
+                      {index > 0 && (
+                        <strong className="font-semibold text-grape">
+                          {diff ? <Marked segments={diff.term} /> : question.answer}
+                        </strong>
+                      )}
+                      {part}
+                    </span>
+                  ))}
+                </p>
+              )}
               <div
                 role="group"
                 aria-label="The word"
                 className="mt-2 rounded-2xl bg-white/75 px-4 py-3 ring-1 ring-ink/10"
               >
                 <p className="font-display text-xl tracking-tight wrap-anywhere">
-                  {diff ? <Marked segments={diff.term} /> : word.term}
+                  {diff && question.kind !== 'context-blank' ? (
+                    <Marked segments={diff.term} />
+                  ) : (
+                    word.term
+                  )}
                 </p>
                 <p className="mt-1 wrap-anywhere whitespace-pre-line">{word.meaning}</p>
                 {word.example && (
@@ -316,6 +358,37 @@ function Prompt({ question }: { question: Question }) {
 
     case 'listen-type':
       return <ListenPrompt term={word.term} />
+
+    case 'context-blank':
+      return (
+        <>
+          <h2 className={promptStyle}>
+            {question.parts.map((part, index) => (
+              // The parts never change order, so their place is a safe key.
+              <span key={index}>
+                {index > 0 && (
+                  <span className="mx-1 inline-block w-20 border-b-2 border-current align-baseline">
+                    <span className="sr-only">gap</span>
+                  </span>
+                )}
+                {part}
+              </span>
+            ))}
+          </h2>
+          <p className="mt-4 text-sm text-ink/70">
+            Starts with{' '}
+            <span className="font-medium text-ink">{firstLetters(question.answer)}</span>
+          </p>
+        </>
+      )
+
+    case 'pick-usage':
+      return (
+        <>
+          <h2 className={promptStyle}>{word.term}</h2>
+          <p className="mt-3 text-ink/80">Which sentence uses it the way a native speaker would?</p>
+        </>
+      )
 
     default:
       return <h2 className={promptStyle}>{word.meaning}</h2>

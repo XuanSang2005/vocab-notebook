@@ -272,3 +272,63 @@ describe('isCorrect', () => {
     expect(isCorrect(untruthful, true)).toBe(false)
   })
 })
+
+describe('Penny’s kinds of question', () => {
+  const GO = word('go', 'move to a place')
+
+  it('takes the word as the sentence uses it as right, and its spelling slips as slips', () => {
+    const question = {
+      kind: 'context-blank' as const,
+      word: GO,
+      parts: ['We ', ' home.'],
+      answer: 'went',
+    }
+
+    expect(grade(question, 'went')).toBe('exact')
+    expect(grade(question, ' Went ')).toBe('exact')
+    expect(grade(question, 'wnet')).toBe('close')
+  })
+
+  it('takes the word in another form than the sentence needs as right but for a slip', () => {
+    const question = {
+      kind: 'context-blank' as const,
+      word: GO,
+      parts: ['We ', ' home.'],
+      answer: 'went',
+    }
+
+    expect(grade(question, 'go')).toBe('close')
+    expect(grade(question, 'walked')).toBe('wrong')
+    expect(grade(question, '')).toBe('wrong')
+  })
+
+  it('takes only the good sentence of a pick-usage question', () => {
+    const question = {
+      kind: 'pick-usage' as const,
+      word: GO,
+      options: [
+        { sentence: 'a', note: '' },
+        { sentence: 'b', note: '' },
+        { sentence: 'c', note: '' },
+      ],
+      answer: 2,
+    }
+
+    expect(grade(question, '2')).toBe('exact')
+    expect(grade(question, '0')).toBe('wrong')
+    expect(grade(question, '')).toBe('wrong')
+  })
+
+  it('makes a write-sentence question, but none of the kinds Penny writes', () => {
+    expect(makeQuestion(GO, 'write-sentence', POOL)).toEqual({ kind: 'write-sentence', word: GO })
+    expect(makeQuestion(GO, 'context-blank', POOL)).toBeNull()
+    expect(makeQuestion(GO, 'pick-usage', POOL)).toBeNull()
+    expect(makeQuestion(GO, 'translate', POOL)).toBeNull()
+  })
+
+  it('asks the word again with one of the app’s own kinds after a wrong answer to Penny’s', () => {
+    const question = { kind: 'translate' as const, word: LAYOVER, vietnamese: 'x', reference: 'y' }
+
+    expect(retryQuestion(question, POOL, last, KINDS).kind).toBe('choose-meaning')
+  })
+})

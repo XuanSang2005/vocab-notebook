@@ -5,6 +5,8 @@ import { AgentService } from './agent.service'
 import { ChatDto } from './dto/chat.dto'
 import { CheckWordDto } from './dto/check-word.dto'
 import { FillWordDto } from './dto/fill-word.dto'
+import { GradeSentenceDto } from './dto/grade-sentence.dto'
+import { PracticeQuestionsDto } from './dto/practice-questions.dto'
 
 /** The routes behind Penny, the in-app helper. */
 @Controller('agent')
@@ -36,5 +38,25 @@ export class AgentController {
   @HttpCode(200)
   fillWord(@Body() body: FillWordDto) {
     return this.agent.fillWord(body)
+  }
+
+  /**
+   * POST /api/agent/practice-questions: a few of the user's words, each with a kind of question,
+   * in; the questions the helper wrote out. A question it could not write is left out.
+   */
+  @Post('practice-questions')
+  @HttpCode(200)
+  async practiceQuestions(@CurrentUser() user: User, @Body() body: PracticeQuestionsDto) {
+    return { questions: await this.agent.practiceQuestions(user.id, body.items) }
+  }
+
+  /**
+   * POST /api/agent/grade-sentence: a sentence the learner wrote with one of their words in
+   * (their own, or a translation); the verdict, a short note and a better version out.
+   */
+  @Post('grade-sentence')
+  @HttpCode(200)
+  gradeSentence(@CurrentUser() user: User, @Body() body: GradeSentenceDto) {
+    return this.agent.gradeSentence(user.id, body)
   }
 }
