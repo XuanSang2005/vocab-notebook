@@ -16,6 +16,7 @@ import { countLabel } from '../../components/word-list/filters.ts'
 import { FailedState, LoadingState } from '../../components/word-list/States.tsx'
 import { WordList } from '../../components/word-list/WordList.tsx'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
+import { useScrollMemory } from '../../hooks/useScrollMemory.ts'
 import { paths } from '../../routes.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import { ShareDialog } from './ShareDialog.tsx'
@@ -62,6 +63,13 @@ export function TopicPage() {
 
   const name = isUnsorted ? 'Unsorted' : topic?.name
   usePageTitle(name ?? 'Topic')
+  // Coming back from a word's page lands where the list was scrolled. Wait for the levels too
+  // (or their failure): their filter and dots change the height of what comes before.
+  useScrollMemory(
+    words !== undefined &&
+      topics !== undefined &&
+      (masteryLoad.data !== undefined || masteryLoad.error !== null),
+  )
 
   const backLink = (
     <Link
