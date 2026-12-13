@@ -71,17 +71,14 @@ describe('toAnkiFile', () => {
 
   it('gives each word its own deck when asked, in a deck column', () => {
     const text = toAnkiFile([word({ topicId: 't1' }), word({ term: 'book' })], {
-      deckOf: (w) => (w.topicId ? 'Vocab Notebook::Food' : 'Vocab Notebook'),
+      deckOf: (w) => (w.topicId ? 'Inkling::Food' : 'Inkling'),
     })
     const lines = text.trimEnd().split('\n')
 
     expect(lines).toContain('#columns:Front\tBack\tTags\tDeck')
     expect(lines).toContain('#deck column:4')
     expect(lines.some((line) => line.startsWith('#deck:'))).toBe(false)
-    expect(lines.slice(-2)).toEqual([
-      'apple\tquả táo\t\tVocab Notebook::Food',
-      'book\tquả táo\t\tVocab Notebook',
-    ])
+    expect(lines.slice(-2)).toEqual(['apple\tquả táo\t\tInkling::Food', 'book\tquả táo\t\tInkling'])
   })
 
   it('keeps a deck name on one line', () => {

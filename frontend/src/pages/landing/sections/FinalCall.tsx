@@ -57,7 +57,7 @@ export function FinalCall() {
 
       <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-3 py-7 text-sm text-ink-soft">
         <Logo className="text-lg" />
-        <p>© 2026 Vocab Notebook</p>
+        <p>© 2026 Inkling</p>
       </footer>
     </section>
   )

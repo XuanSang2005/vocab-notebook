@@ -9,7 +9,7 @@ import { DialogHeader } from './DialogHeader.tsx'
 import { downloadText, fileNameFor, toAnkiFile, toCsvFile, type AnkiDecks } from './exportFiles.ts'
 
 /** The name of the Anki deck that holds every word, with a deck for each topic inside it. */
-const NOTEBOOK_DECK = 'Vocab Notebook'
+const NOTEBOOK_DECK = 'Inkling'
 
 /** Which words to export: those of one topic (null: those without a topic), or all of them. */
 export type ExportScope = { topicId: string | null } | 'all'
@@ -75,7 +75,7 @@ function ExportChoices({ scope, onClose }: { scope: ExportScope; onClose: () => 
   if (scope === 'all') {
     words = wordsLoad.data
     name = NOTEBOOK_DECK
-    // A deck inside the notebook's deck for each topic: "Vocab Notebook::Travel".
+    // A deck inside the notebook's deck for each topic: "Inkling::Travel".
     decks = {
       deckOf: (word) => {
         const topicName = word.topicId ? topics.get(word.topicId) : undefined

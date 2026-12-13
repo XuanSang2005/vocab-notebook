@@ -1,5 +1,5 @@
 /**
- * The "＋ Vocab Notebook" bookmarklet: a bookmark whose address is a small script. Clicked on
+ * The "＋ Inkling" bookmarklet: a bookmark whose address is a small script. Clicked on
  * any web page, it takes the words the reader selected and the sentence around them, and opens
  * the app's capture page (/app/capture?term=…&context=…&url=…&title=…) in a new tab.
  *

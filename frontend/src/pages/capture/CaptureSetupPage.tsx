@@ -42,7 +42,7 @@ export function CaptureSetupPage() {
           }}
           className="inline-flex min-h-11 cursor-grab items-center rounded-full bg-grape px-5 py-2.5 font-medium text-white shadow-[0_12px_24px_-12px_rgba(109,92,232,0.7)] ring-4 ring-lilac/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape active:cursor-grabbing"
         >
-          ＋ Vocab Notebook
+          ＋ Inkling
         </a>
         <p role="status" className="text-ink-soft">
           {clickedHere

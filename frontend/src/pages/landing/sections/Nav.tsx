@@ -10,7 +10,7 @@ export function Nav() {
         aria-label="Main"
         className="flex w-full max-w-5xl animate-fade-up items-center justify-between rounded-full bg-white/90 py-2 pr-2 pl-5 shadow-[0_8px_30px_-16px_rgba(50,44,82,0.25)] ring-1 ring-white/80 backdrop-blur-xl"
       >
-        <a href="#top" aria-label="Vocab Notebook, back to top">
+        <a href="#top" aria-label="Inkling, back to top">
           <Logo className="text-xl" />
         </a>
         <div className="flex items-center gap-1 sm:gap-2">

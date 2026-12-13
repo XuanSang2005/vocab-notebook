@@ -19,7 +19,7 @@ describe('CaptureSetupPage', () => {
       screen.getByRole('heading', { level: 1, name: 'Save words from the web' }),
     ).toBeInTheDocument()
 
-    const bookmarklet = screen.getByText('＋ Vocab Notebook')
+    const bookmarklet = screen.getByText('＋ Inkling')
     const href = bookmarklet.getAttribute('href') ?? ''
     expect(href.startsWith('javascript:')).toBe(true)
     expect(decodeURIComponent(href)).toContain(
@@ -32,7 +32,7 @@ describe('CaptureSetupPage', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(screen.getByText('＋ Vocab Notebook'))
+    await user.click(screen.getByText('＋ Inkling'))
 
     expect(screen.getByRole('status')).toHaveTextContent(/drag it to your bookmarks bar/i)
   })

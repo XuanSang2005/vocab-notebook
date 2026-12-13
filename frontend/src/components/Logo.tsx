@@ -6,7 +6,7 @@ interface LogoProps {
 }
 
 /**
- * The Vocab Notebook logo: the mark, then the name.
+ * The Inkling logo: the mark, then the name.
  * The same mark is the browser tab icon (public/favicon.svg); keep the two drawings in step.
  */
 export function Logo({ className = '', markOnly = false }: LogoProps) {
@@ -15,8 +15,8 @@ export function Logo({ className = '', markOnly = false }: LogoProps) {
       <LogoMark className="size-[1.7em] shrink-0" />
       {!markOnly && (
         <span className="font-display leading-none tracking-[-0.02em] text-ink">
-          <span className="font-[620]">vocab</span>
-          <span className="font-[380] text-ink-soft"> notebook</span>
+          <span className="font-[620]">ink</span>
+          <span className="font-[380] text-ink-soft">ling</span>
         </span>
       )}
     </span>

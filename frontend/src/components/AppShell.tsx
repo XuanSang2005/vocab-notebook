@@ -59,7 +59,7 @@ export function AppShell() {
           <div className="mx-auto grid max-w-[100rem] grid-cols-[auto_1fr] grid-rows-[4.5rem_2.75rem] items-center gap-x-3 px-4 sm:h-[4.5rem] sm:grid-cols-[1fr_auto_1fr] sm:grid-rows-1 sm:px-8">
             <Link
               to={paths.notebook}
-              aria-label="Vocab Notebook, your topics"
+              aria-label="Inkling, your topics"
               className="justify-self-start rounded-xl"
             >
               {/* Phones get the mark alone; there is no room for the name beside the links. */}

@@ -100,9 +100,9 @@ describe('ExportDialog', () => {
     await user.click(screen.getByRole('button', { name: 'Download for Anki' }))
 
     const [fileName, text] = lastDownload()
-    expect(fileName).toBe('vocab-notebook-anki.txt')
-    expect(text).toContain('\tVocab Notebook::Food & Drink\n')
-    expect(text).toContain('hello\tthe meaning of hello\t\tVocab Notebook\n')
+    expect(fileName).toBe('inkling-anki.txt')
+    expect(text).toContain('\tInkling::Food & Drink\n')
+    expect(text).toContain('hello\tthe meaning of hello\t\tInkling\n')
   })
 
   it('offers nothing to download when there are no words', async () => {

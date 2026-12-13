@@ -229,7 +229,7 @@ export function LoginPage() {
       <div className="flex flex-col px-6 py-6 sm:px-12 lg:px-16 xl:px-24">
         <Link
           to={paths.landing}
-          aria-label="Vocab Notebook, home page"
+          aria-label="Inkling, home page"
           className="self-start rounded-full"
         >
           <Logo className="text-xl" />
@@ -421,7 +421,7 @@ export function LoginPage() {
           </p>
         </main>
 
-        <p className="text-sm text-ink-soft">© 2026 Vocab Notebook</p>
+        <p className="text-sm text-ink-soft">© 2026 Inkling</p>
       </div>
     </div>
   )

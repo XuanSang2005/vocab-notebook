@@ -24,7 +24,7 @@ function ankiHtml(text: string): string {
 }
 
 /** A deck name as Anki's header and deck column take it: one line, no tabs. */
-const deckName = (name: string) => name.replace(/[\t\r\n]+/g, ' ').trim() || 'Vocab Notebook'
+const deckName = (name: string) => name.replace(/[\t\r\n]+/g, ' ').trim() || 'Inkling'
 
 /**
  * Smaller grey text. Single quotes on purpose: a double quote at the start of a field would

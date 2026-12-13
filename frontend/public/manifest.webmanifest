@@ -1,7 +1,7 @@
 {
   "id": "/app",
-  "name": "Vocab Notebook",
-  "short_name": "Vocab",
+  "name": "Inkling",
+  "short_name": "Inkling",
   "description": "A tiny notebook for new words: what they mean, how you'd use them, and tags to find them again.",
   "lang": "en",
   "dir": "ltr",

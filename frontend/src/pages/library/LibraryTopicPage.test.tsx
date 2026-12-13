@@ -113,7 +113,7 @@ describe('LibraryTopicPage', () => {
     expect(screen.getByText('From check-in to baggage claim.')).toBeInTheDocument()
     expect(screen.getByText(/Shared by Sang/)).toHaveTextContent('Shared by Sang · 5 Mar 2026')
     // The title is set by an effect, which may run just after the heading is drawn.
-    await waitFor(() => expect(document.title).toBe('At the airport · Library · Vocab Notebook'))
+    await waitFor(() => expect(document.title).toBe('At the airport · Library · Inkling'))
   })
 
   it('writes out every word in the order it came, with meaning, example and tags', async () => {

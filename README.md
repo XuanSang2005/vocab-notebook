@@ -1,4 +1,4 @@
-# Vocab Notebook
+# Inkling
 
 A web app for noting down every new vocabulary word: its meaning, an example, and tags.
 
@@ -197,7 +197,7 @@ is imported, with a note). At most 500 words go in one import, all or none.
   Front: the term, with the pronunciation and part of speech under it. Back: the meaning, the
   example in italics, then the notes. The word's tags become Anki tags. Text is HTML-escaped and
   line breaks become `<br>`. Exporting all words puts each topic in its own deck inside
-  "Vocab Notebook" (`#deck column:4`).
+  "Inkling" (`#deck column:4`).
 - **As CSV** (`<topic>.csv`): a header row with the import's column names, so the file can be
   imported again.
 
