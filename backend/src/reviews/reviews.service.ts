@@ -205,7 +205,8 @@ export class ReviewsService {
     topicId: string | null | undefined,
   ): Promise<DeckEntry[]> {
     const found = await words.find({
-      where: { userId, topicId: topicId === null ? IsNull() : topicId },
+      // TypeORM refuses `topicId: undefined`, so "all topics" leaves the property out.
+      where: topicId === undefined ? { userId } : { userId, topicId: topicId ?? IsNull() },
       order: { createdAt: 'ASC' },
     })
     const byWord = new Map<string, ReviewCard>()

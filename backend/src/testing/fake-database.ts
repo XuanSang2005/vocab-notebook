@@ -257,7 +257,11 @@ function matchesWhere<T extends object>(
 ): boolean {
   return Object.entries(where).every(([field, condition]) => {
     const value = row[field as keyof T] as unknown
-    if (condition === undefined) return true
+    // TypeORM 1 refuses an undefined value in a where condition (it would otherwise match
+    // every row), so the fake refuses it too: leave the property out instead.
+    if (condition === undefined) {
+      throw new Error(`Undefined value encountered in property '${field}' of a where condition.`)
+    }
     if (!(condition instanceof FindOperator)) return value === condition
     if (condition.type === 'isNull') return value === null || value === undefined
     if (condition.type === 'in') return (condition.value as unknown[]).includes(value)
