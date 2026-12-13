@@ -10,6 +10,7 @@ import type { DueItem, QuizAnswer, ReviewResult, ReviewStateName } from '../../t
 import type { Word } from '../../types/word.ts'
 import { clearPrepared, prepare } from './prepared.ts'
 import { forgetDeliveries } from './progress.ts'
+import { clearKeptReviews } from './resume.ts'
 import { ReviewPage } from './ReviewPage.tsx'
 
 vi.mock('../../api/words.ts', async (importOriginal) => {
@@ -70,6 +71,7 @@ function renderReview() {
 beforeEach(() => {
   forgetDeliveries()
   clearPrepared()
+  clearKeptReviews()
   for (const mock of [listWords, listDue, record, write, grade]) mock.mockReset()
   listWords.mockResolvedValue(WORDS)
   vi.mocked(topicsApi.list).mockResolvedValue([])

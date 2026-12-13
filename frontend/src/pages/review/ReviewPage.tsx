@@ -28,6 +28,7 @@ import {
 } from './progress.ts'
 import { itemKey, levelOf, pendingItems, planQuiz, settlePending, type Level } from './plan.ts'
 import { forgetPrepared, PREPARE_AT_ONCE, preparedFor, written } from './prepared.ts'
+import { dropKeptReview, keepReview, keptReview } from './resume.ts'
 import { Progress } from './Progress.tsx'
 import { sheetFrame, type Outcome } from './QuestionCard.tsx'
 import { availableKinds, isWrittenKind, retryQuestion, shuffle, type LocalKind } from './quiz.ts'
@@ -269,6 +270,19 @@ function storedReview(state: unknown, scopeKey: string): ReviewState | null {
   return saved
 }
 
+/**
+ * The review to take up again: the one in the history entry (Back, reload), finished or not,
+ * or else the unfinished one this tab kept for the scope (the page opened afresh, after
+ * leaving a review part-way). A finished review is not taken up from the tab: the learner
+ * coming back from elsewhere starts a new one.
+ */
+function reviewToResume(state: unknown, scopeKey: string): ReviewState | null {
+  const inHistory = storedReview(state, scopeKey)
+  if (inHistory) return inHistory
+  const kept = storedReview({ review: keptReview(scopeKey) }, scopeKey)
+  return kept && Array.isArray(kept.session?.queue) && kept.session.queue.length > 0 ? kept : null
+}
+
 /** Whether every word the review shows or links to still exists. */
 function wordsStillThere(review: ReviewState, pool: Word[]): boolean {
   const ids = new Set(pool.map((word) => word.id))
@@ -338,7 +352,7 @@ function ReviewSession({
   const navigate = useNavigate()
   const [kinds] = useState(() => availableKinds())
   const [review, setReview] = useState<ReviewState | null>(() => {
-    const saved = storedReview(location.state, scopeKey)
+    const saved = reviewToResume(location.state, scopeKey)
     if (saved && wordsStillThere(saved, pool)) {
       // Correct the history entry with what this tab knows happened since it was kept.
       return {
@@ -422,11 +436,15 @@ function ReviewSession({
   )
 
   // Keep the review in this page's history entry, so Back from a word's page (or a reload)
-  // finds it as it was. Replacing the entry adds no step to the history.
+  // finds it as it was. Replacing the entry adds no step to the history. Keep it for the tab
+  // too while it is unfinished, so opening the page afresh carries on with it (see resume.ts).
   const { pathname, search } = location
   useEffect(() => {
-    if (review) navigate({ pathname, search }, { replace: true, state: { review } })
-  }, [review, navigate, pathname, search])
+    if (!review) return
+    navigate({ pathname, search }, { replace: true, state: { review } })
+    if (review.session.queue.length > 0) keepReview(scopeKey, review)
+    else dropKeptReview(scopeKey)
+  }, [review, navigate, pathname, search, scopeKey])
 
   // Answers left unsent by an earlier visit (a failed request) go now. Leaving the page
   // within the app sends what is left; this tab remembers it was sent, for when Back
@@ -441,18 +459,20 @@ function ReviewSession({
   useEffect(() => {
     function leave() {
       flush({ now: true })
-      if (latest.current) {
-        navigate({ pathname, search }, { replace: true, state: { review: latest.current } })
+      const now = latest.current
+      if (now) {
+        navigate({ pathname, search }, { replace: true, state: { review: now } })
+        if (now.session.queue.length > 0) keepReview(scopeKey, now)
       }
     }
     window.addEventListener('pagehide', leave)
     return () => window.removeEventListener('pagehide', leave)
-  }, [flush, navigate, pathname, search])
+  }, [flush, navigate, pathname, search, scopeKey])
 
   // A review kept in the history entry, dropped because one of its words was deleted, may
   // still hold answers about the other words: save them (the server drops the deleted one's).
   const [dropped] = useState(() => {
-    const saved = storedReview(location.state, scopeKey)
+    const saved = reviewToResume(location.state, scopeKey)
     return saved && !wordsStillThere(saved, pool) ? saved : null
   })
   useEffect(() => {

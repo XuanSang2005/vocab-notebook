@@ -5,6 +5,7 @@ import { practiceQuestions } from '../../api/agent.ts'
 import { reviewsApi } from '../../api/reviews.ts'
 import type { Word } from '../../types/word.ts'
 import { clearPrepared, preparedFor } from './prepared.ts'
+import { keepReview, keptReview } from './resume.ts'
 import { PrepareReview } from './PrepareReview.tsx'
 
 vi.mock('../../api/agent.ts', () => ({ AGENT_CONNECTED: true, practiceQuestions: vi.fn() }))
@@ -67,7 +68,7 @@ describe('PrepareReview', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('forgets the questions when the person signs out', async () => {
+  it('forgets the questions, and any review left part-way, when the person signs out', async () => {
     write.mockReturnValue(new Promise(() => {}))
     listDue.mockResolvedValue([
       { word: WORD, review: { due: null, state: 'learning', reps: 1, lapses: 0 } },
@@ -76,9 +77,12 @@ describe('PrepareReview', () => {
     renderShell()
     await vi.waitFor(() => expect(preparedFor(WORD)).not.toBeNull())
 
+    keepReview('', { step: 1 })
+
     window.localStorage.removeItem('vocab-notebook:session')
     window.dispatchEvent(new Event('vocab-notebook:session-changed'))
 
     expect(preparedFor(WORD)).toBeNull()
+    expect(keptReview('')).toBeNull()
   })
 })
