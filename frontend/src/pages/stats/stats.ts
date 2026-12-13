@@ -69,10 +69,31 @@ export function shortDateOf(day: string): string {
 /** The states in the order the mastery chart shows them, from just met to learned. */
 export const MASTERY_ORDER: ReviewStateName[] = ['new', 'learning', 'relearning', 'review']
 
-/** How the page names each state, what it means, and its colour. */
-export const MASTERY: Record<ReviewStateName, { label: string; hint: string; tone: string }> = {
-  new: { label: 'New', hint: 'never reviewed', tone: 'bg-sky' },
-  learning: { label: 'Learning', hint: 'met in the last few reviews', tone: 'bg-butter' },
-  relearning: { label: 'Relearning', hint: 'forgotten, coming back soon', tone: 'bg-rose' },
-  review: { label: 'Learned', hint: 'spaced out over days or more', tone: 'bg-leaf' },
+/**
+ * How the page names each state, what it means (shown on hover), and its colours: `dot` for
+ * the legend, `stroke` for the ring.
+ */
+export const MASTERY: Record<
+  ReviewStateName,
+  { label: string; hint: string; dot: string; stroke: string }
+> = {
+  new: { label: 'New', hint: 'Never reviewed', dot: 'bg-azure', stroke: 'stroke-azure' },
+  learning: {
+    label: 'Learning',
+    hint: 'Met in the last few reviews',
+    dot: 'bg-honey',
+    stroke: 'stroke-honey',
+  },
+  relearning: {
+    label: 'Relearning',
+    hint: 'Forgotten, coming back soon',
+    dot: 'bg-blush',
+    stroke: 'stroke-blush',
+  },
+  review: {
+    label: 'Learned',
+    hint: 'Spaced out over days or more',
+    dot: 'bg-leaf',
+    stroke: 'stroke-leaf',
+  },
 }

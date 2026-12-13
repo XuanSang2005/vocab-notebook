@@ -1,14 +1,24 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../api/http.ts'
 import { progressApi } from '../../api/progress.ts'
 import type { ProgressStats, StatsDay } from '../../types/progress.ts'
 import { StatsPage } from './StatsPage.tsx'
 
-vi.mock('../../api/progress.ts', () => ({ progressApi: { stats: vi.fn() } }))
+vi.mock('../../api/progress.ts', () => ({ progressApi: { stats: vi.fn(), get: vi.fn() } }))
 const getStats = vi.mocked(progressApi.stats)
+const getProgress = vi.mocked(progressApi.get)
+
+const progress = (streak: number, bestStreak: number) => ({
+  goal: 10,
+  reviewedToday: 0,
+  todayDone: false,
+  streak,
+  bestStreak,
+  days: [],
+})
 
 /** 79 days, Monday 22 December 2025 to Tuesday 10 March 2026, with `reviewed` on some. */
 function calendar(reviewed: Record<string, number> = {}): StatsDay[] {
@@ -63,6 +73,18 @@ function renderPage() {
 
 beforeEach(() => {
   getStats.mockReset()
+  getProgress.mockReset()
+  // The streak never arrives unless a test says otherwise; the page works without it.
+  getProgress.mockReturnValue(new Promise(() => {}))
+  // As if the person asked for less motion: numbers and charts show their final values at once.
+  vi.stubGlobal(
+    'matchMedia',
+    (query: string) => ({ matches: query.includes('reduce'), media: query }) as MediaQueryList,
+  )
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
 })
 
 describe('StatsPage', () => {
@@ -71,7 +93,7 @@ describe('StatsPage', () => {
     renderPage()
     expect(screen.getByRole('heading', { level: 1, name: 'Statistics' })).toBeInTheDocument()
     expect(screen.getByRole('status')).toHaveTextContent('Loading your statistics…')
-    expect(document.title).toBe('Statistics · Vocab Notebook')
+    expect(document.title).toBe('Statistics · Inkling')
   })
 
   it('shows the totals, the calendar, the states, the right answers and the weeks', async () => {
@@ -79,12 +101,12 @@ describe('StatsPage', () => {
     renderPage()
 
     // Each number is the description (dd) of its name (dt).
-    expect((await screen.findByText('Words')).nextElementSibling).toHaveTextContent('42')
+    expect(
+      (await screen.findByText('words in your notebook')).nextElementSibling,
+    ).toHaveTextContent('42')
     expect(screen.getByText('Topics').nextElementSibling).toHaveTextContent('3')
     expect(screen.getByText('Answers given').nextElementSibling).toHaveTextContent('120')
-    expect(screen.getByText('Days studied, last 12 weeks').nextElementSibling).toHaveTextContent(
-      '2',
-    )
+    expect(screen.getByText('Days studied').nextElementSibling).toHaveTextContent('2')
 
     const calendarCard = screen.getByRole('region', { name: 'Reviews, last 12 weeks' })
     expect(calendarCard).toHaveTextContent(
@@ -92,20 +114,50 @@ describe('StatsPage', () => {
     )
 
     const mastery = screen.getByRole('region', { name: 'Where your words stand' })
-    expect(within(mastery).getByText('Learned').parentElement).toHaveTextContent(
-      'Learned 24 words (57%)',
+    expect(within(mastery).getByText('Learned').closest('li')).toHaveTextContent(
+      /^Learned24 ?24 words, ?57%$/,
     )
-    expect(within(mastery).getByText('New').parentElement).toHaveTextContent('New 10 words (24%)')
+    expect(within(mastery).getByText('New').closest('li')).toHaveTextContent(
+      /^New10 ?10 words, ?24%$/,
+    )
+    // The ring's middle: the share of learned words.
+    expect(mastery).toHaveTextContent('57%learned')
 
     expect(screen.getByRole('meter', { name: 'Last 30 days: right answers' })).toHaveAttribute(
       'aria-valuenow',
       '85',
     )
-    expect(screen.getByText('90 of 120 answers right')).toBeInTheDocument()
+    expect(screen.getByText('34 of 40 answers right')).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'All time: right answers' })).toHaveAttribute(
+      'aria-valuenow',
+      '75',
+    )
+    // The streak is left out until it loads.
+    expect(screen.queryByText(/in a row/)).not.toBeInTheDocument()
 
     const added = screen.getByRole('region', { name: 'Words added each week' })
     expect(within(added).getByText('This week: 2 words')).toBeInTheDocument()
     expect(within(added).getByText('Week of 29 Dec: 3 words')).toBeInTheDocument()
+  })
+
+  it('shows the streak and the best one once it loads', async () => {
+    getStats.mockResolvedValue(stats())
+    getProgress.mockResolvedValue(progress(4, 9))
+    renderPage()
+
+    expect((await screen.findByText(/in a row/)).closest('p')).toHaveTextContent(
+      '4 days in a row, best 9',
+    )
+  })
+
+  it('invites a learner without a streak to start one', async () => {
+    getStats.mockResolvedValue(stats())
+    getProgress.mockResolvedValue(progress(0, 3))
+    renderPage()
+
+    expect(await screen.findByText(/start a streak/)).toHaveTextContent(
+      'Reach today’s goal to start a streak · best 3',
+    )
   })
 
   it('links each of the hardest words to its page, and says why it is there', async () => {

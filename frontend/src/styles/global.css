@@ -91,6 +91,15 @@
       translate: 0 0;
     }
   }
+  /* A stroke of highlighter drawn from left to right (put origin-left on the element). */
+  @keyframes highlight {
+    from {
+      scale: 0 1;
+    }
+    to {
+      scale: 1 1;
+    }
+  }
   @keyframes fade-up {
     from {
       opacity: 0;
