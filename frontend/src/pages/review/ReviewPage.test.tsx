@@ -11,6 +11,7 @@ import type { DueItem, MissedWord, QuizAnswer, ReviewResult } from '../../types/
 import type { Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { forgetDeliveries } from './progress.ts'
+import { clearKeptReviews } from './resume.ts'
 import { ReviewPage } from './ReviewPage.tsx'
 
 // Replace the API with a fake `list`, but keep the real `ApiError` class: `useLoad` checks
@@ -175,6 +176,7 @@ async function giveUp(user: UserEvent) {
 
 beforeEach(() => {
   forgetDeliveries()
+  clearKeptReviews()
   historyState = null
   listWords.mockReset()
   listTopics.mockReset()
@@ -547,23 +549,89 @@ describe('ReviewPage', () => {
     expect(progress()).toHaveTextContent('3 of 3 correct')
   })
 
-  it('starts a new review on a new visit, with the words the server says are due', async () => {
+  it('carries on with an unfinished review on a new visit, without sending its answers again', async () => {
     const user = userEvent.setup()
     listWords.mockResolvedValue(WORDS.slice(0, 3))
     serveDue(WORDS.slice(0, 3))
     const view = renderAt('/app/review')
     await prompt()
     await answerRight(user, 'layover')
+    await giveUp(user) // giddy
     expect(progress()).toHaveTextContent('1 of 3 correct')
 
-    // Coming back through the top bar opens a new history entry, which holds no review. The
-    // server, told about layover on leaving, now has it resting.
+    // Coming back through the top bar opens a new history entry, which holds no review: the
+    // tab kept it. The server, told about the answers on leaving, has layover resting by now.
     view.unmount()
-    await waitFor(() => expect(sentAnswers()).toMatchObject([{ wordId: 'w6', correct: true }]))
+    await waitFor(() => expect(sentAnswers()).toHaveLength(2))
     serveDue(WORDS.slice(1, 3))
     renderAt('/app/review')
-    expect(await prompt()).toBe('giddy')
+
+    expect(await prompt()).toBe('wanderlust')
+    expect(progress()).toHaveTextContent('1 of 3 correct')
+    await answerRight(user, 'wanderlust')
+    await answerRight(user, 'giddy')
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2 of 3 words right the first time' }),
+    ).toBeInTheDocument()
+    await waitFor(() => expect(sentAnswers()).toHaveLength(4))
+    expect(sentAnswers().map((one) => one.wordId)).toEqual(['w6', 'w5', 'w4', 'w5'])
+  })
+
+  it('starts a new review on a new visit once the last one is over', async () => {
+    const user = userEvent.setup()
+    listWords.mockResolvedValue(WORDS.slice(0, 2))
+    serveDue(WORDS.slice(0, 2))
+    const view = renderAt('/app/review')
+    await prompt()
+    await answerRight(user, 'layover')
+    await answerRight(user, 'giddy')
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'You got all 2 words right' }),
+    ).toBeVisible()
+
+    view.unmount()
+    serveDue(WORDS.slice(2, 4))
+    renderAt('/app/review')
+
+    expect(await prompt()).toBe('wanderlust')
     expect(progress()).toHaveTextContent('0 of 2 correct')
+  })
+
+  it('keeps an unfinished review of one topic apart from the others', async () => {
+    const user = userEvent.setup()
+    listWords.mockResolvedValue(WORDS)
+    const view = renderAt('/app/review?topic=t1')
+    expect(await prompt()).toBe('layover')
+    await answerRight(user, 'layover')
+    view.unmount()
+
+    // Every word: a review of its own, from the start.
+    const all = renderAt('/app/review')
+    expect(await prompt()).toBe('layover')
+    expect(progress()).toHaveTextContent('0 of 6 correct')
+    all.unmount()
+
+    // The topic again: where it was left, at wanderlust (asked by its meaning).
+    renderAt('/app/review?topic=t1')
+    expect(await prompt()).toBe('A strong urge to travel.')
+    expect(progress()).toHaveTextContent('1 of 2 correct')
+  })
+
+  it('does not carry on with a review left long ago', async () => {
+    const user = userEvent.setup()
+    listWords.mockResolvedValue(WORDS.slice(0, 3))
+    serveDue(WORDS.slice(0, 3))
+    const view = renderAt('/app/review')
+    await prompt()
+    await answerRight(user, 'layover')
+    view.unmount()
+
+    const later = Date.now() + 13 * 60 * MINUTE
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    renderAt('/app/review')
+
+    expect(await prompt()).toBe('layover')
+    expect(progress()).toHaveTextContent('0 of 3 correct')
   })
 
   it('tests one topic when the address names it, and links back to it', async () => {

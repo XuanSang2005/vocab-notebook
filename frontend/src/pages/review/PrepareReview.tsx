@@ -4,12 +4,13 @@ import { AGENT_CONNECTED } from '../../api/agent.ts'
 import { watchSession, readStoredSession } from '../../api/auth.ts'
 import { reviewsApi } from '../../api/reviews.ts'
 import { clearPrepared, prepareFor } from './prepared.ts'
+import { clearKeptReviews } from './resume.ts'
 
 /**
  * Around the notebook pages: as soon as someone signed in opens the app, Penny starts writing
  * the questions of their next review (the words due now, as the review page asks for them),
  * so the review does not wait for her. Quiet: if anything fails, the review asks for the
- * questions itself. Signing out forgets them.
+ * questions itself. Signing out forgets them, and any review left part-way (see resume.ts).
  */
 export function PrepareReview() {
   useEffect(() => {
@@ -29,7 +30,10 @@ export function PrepareReview() {
   useEffect(
     () =>
       watchSession(() => {
-        if (readStoredSession() === null) clearPrepared()
+        if (readStoredSession() === null) {
+          clearPrepared()
+          clearKeptReviews()
+        }
       }),
     [],
   )
