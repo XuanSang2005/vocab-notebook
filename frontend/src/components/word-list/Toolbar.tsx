@@ -40,23 +40,27 @@ export function Toolbar({
   return (
     <div className="flex flex-col gap-4">
       <SearchBox query={filters.query} onChange={onQueryChange} inputRef={searchInputRef} />
-      {/* With no tags at all, a lone "All" chip would filter nothing, so the row is left out. */}
-      {tagCounts.length > 0 && (
-        <TagChips
-          activeTag={filters.tag}
-          tagCounts={tagCounts}
-          totalWords={totalWords}
-          onChange={onTagChange}
-        />
-      )}
-      {masteryCounts && (
-        <MasteryFilter
-          activeLevel={filters.mastery}
-          counts={masteryCounts}
-          totalWords={totalWords}
-          onChange={onMasteryChange}
-        />
-      )}
+      {/* On a wide screen the tags and the levels share one row, the levels on the right; on
+          anything narrower the tags would get too little room, so each gets a row of its own. */}
+      <div className="flex flex-col gap-4 empty:hidden lg:flex-row lg:items-start lg:gap-3">
+        {/* With no tags at all, a lone "All" chip would filter nothing, so it is left out. */}
+        {tagCounts.length > 0 && (
+          <TagChips
+            activeTag={filters.tag}
+            tagCounts={tagCounts}
+            totalWords={totalWords}
+            onChange={onTagChange}
+          />
+        )}
+        {masteryCounts && (
+          <MasteryFilter
+            activeLevel={filters.mastery}
+            counts={masteryCounts}
+            totalWords={totalWords}
+            onChange={onMasteryChange}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -196,12 +200,15 @@ interface TagChipsProps {
 function TagChips({ activeTag, tagCounts, totalWords, onChange }: TagChipsProps) {
   return (
     // On phones the chips sit in one row that scrolls sideways, so a notebook with many tags does
-    // not push the words off the first screen. `relative` keeps the chips' hidden screen-reader
-    // text inside the row; without it that text would widen the whole page.
+    // not push the words off the first screen; on tablets they wrap. On a wide screen they share
+    // a row with the levels: one line that takes the room the levels leave, scrolls sideways and
+    // fades out at its right edge. The padding keeps the selected chip's shadow and the focus
+    // ring from being cut off where the row scrolls. `relative` keeps the chips'
+    // hidden screen-reader text inside the row; without it that text would widen the whole page.
     <div
       role="group"
       aria-label="Filter by tag"
-      className="relative -mx-4 -mb-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pt-1 pb-5 sm:mx-0 sm:mb-0 sm:flex-wrap sm:overflow-visible sm:p-0 [&>*]:shrink-0"
+      className="relative -mx-4 -mb-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 pt-1 pb-5 sm:mx-0 sm:mb-0 sm:flex-wrap sm:overflow-visible sm:p-0 lg:-mb-4 lg:-ml-1 lg:min-w-0 lg:flex-1 lg:flex-nowrap lg:overflow-x-auto lg:[mask-image:linear-gradient(to_right,black_calc(100%-1.25rem),transparent)] lg:pt-1 lg:pr-5 lg:pb-5 lg:pl-1 [&>*]:shrink-0"
     >
       <FilterChip
         label="All"
@@ -275,8 +282,9 @@ function MasteryFilter({ activeLevel, counts, totalWords, onChange }: MasteryFil
   ]
 
   return (
-    // Like the tag chips, one row that scrolls sideways on a phone.
-    <div className="relative -mx-4 -mb-4 flex [scrollbar-width:none] overflow-x-auto px-4 pt-1 pb-5 sm:mx-0 sm:mb-0 sm:p-0">
+    // Like the tag chips, one row that scrolls sideways on a phone. Beside the tags, on a wide
+    // screen, it keeps its full width and lines up with the chips (which sit 0.25rem down).
+    <div className="relative -mx-4 -mb-4 flex [scrollbar-width:none] overflow-x-auto px-4 pt-1 pb-5 sm:mx-0 sm:mb-0 sm:p-0 lg:shrink-0 lg:pt-1">
       <div
         role="group"
         aria-label="Filter by how well you know them"
@@ -291,7 +299,7 @@ function MasteryFilter({ activeLevel, counts, totalWords, onChange }: MasteryFil
               aria-pressed={selected}
               // Pressing the active level again switches it off, like a tag chip.
               onClick={() => onChange(selected ? null : level)}
-              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape ${
+              className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape lg:px-3 ${
                 selected ? 'bg-lilac text-ink' : 'text-ink-soft hover:text-ink'
               }`}
             >
