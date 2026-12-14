@@ -89,8 +89,8 @@ describe('pendingItems', () => {
     ]
 
     expect(pendingItems(queue)).toEqual([
-      { wordId: 'b', kind: 'translate' },
-      { wordId: 'c', kind: 'pick-usage' },
+      { word: B, kind: 'translate' },
+      { word: C, kind: 'pick-usage' },
     ])
   })
 })
@@ -103,8 +103,8 @@ describe('settlePending', () => {
     { kind: 'pending', word: C, want: 'pick-usage' },
   ]
   const asked = [
-    { wordId: 'a', kind: 'context-blank' as const },
-    { wordId: 'b', kind: 'translate' as const },
+    { word: A, kind: 'context-blank' as const },
+    { word: B, kind: 'translate' as const },
   ]
 
   it('puts in the questions Penny wrote, and the app’s own for those she did not', () => {
