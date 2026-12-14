@@ -5,6 +5,7 @@ import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import { primaryButton, quietButton } from '../../components/styles.ts'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
+import { RETURN_STATE } from '../../hooks/useScrollMemory.ts'
 import { paths } from '../../routes.ts'
 import { DeleteWord } from './DeleteWord.tsx'
 import { Sheet } from './Sheet.tsx'
@@ -75,8 +76,10 @@ export function WordDetailPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
+      {/* Like the browser's Back button: the list opens where it was scrolled. */}
       <Link
         to={listPath}
+        state={RETURN_STATE}
         className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-ink-soft transition-colors duration-200 hover:text-grape focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-grape"
       >
         <span aria-hidden>←</span>
