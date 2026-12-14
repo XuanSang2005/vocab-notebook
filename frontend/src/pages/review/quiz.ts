@@ -1,3 +1,4 @@
+import type { WrittenKind, WrittenQuestion } from '../../api/agent.ts'
 import { isSpeechSupported } from '../../hooks/useSpeech.ts'
 import type { Word } from '../../types/word.ts'
 import { gradeTyped, type TypedGrade } from './spelling.ts'
@@ -26,13 +27,41 @@ export const KINDS = [
   'listen-type',
 ] as const
 
-export type Kind = (typeof KINDS)[number]
+/** The kinds the app can ask on its own, with no help from the AI. */
+export type LocalKind = (typeof KINDS)[number]
+
+/**
+ * The kinds that test whether a word can be used, written or graded by Penny (the AI helper):
+ * - `context-blank`: a sentence the learner has never seen, with the word left out; type it,
+ *   in the form the sentence needs.
+ * - `pick-usage`: three sentences; pick the one that uses the word well.
+ * - `translate`: a Vietnamese sentence; write it in English with the word. Penny grades it.
+ * - `write-sentence`: write a sentence of your own with the word. Penny grades it.
+ *
+ * Every kind but `write-sentence` is written beforehand (see `WrittenKind`): until it is, the
+ * review holds a `pending` question in its place.
+ */
+export const AI_KINDS = ['context-blank', 'pick-usage', 'translate', 'write-sentence'] as const
+
+export type AiKind = (typeof AI_KINDS)[number]
+
+export type Kind = LocalKind | AiKind
+
+/** True for the kinds Penny writes beforehand. */
+export function isWrittenKind(kind: Kind): kind is WrittenKind {
+  return kind === 'context-blank' || kind === 'pick-usage' || kind === 'translate'
+}
+
+/** True for the kinds where the learner writes a sentence and Penny grades it. */
+export function isGradedKind(kind: Question['kind']): kind is 'translate' | 'write-sentence' {
+  return kind === 'translate' || kind === 'write-sentence'
+}
 
 /**
  * The kinds this browser can ask: every kind, less `listen-type` when it cannot read aloud.
  * `canSpeak` is asked of the browser unless a caller (a test) says.
  */
-export function availableKinds(canSpeak: boolean = isSpeechSupported()): readonly Kind[] {
+export function availableKinds(canSpeak: boolean = isSpeechSupported()): readonly LocalKind[] {
   return canSpeak ? KINDS : KINDS.filter((kind) => kind !== 'listen-type')
 }
 
@@ -47,10 +76,24 @@ export type Question =
   | { kind: 'choose-meaning' | 'choose-term'; word: Word; options: Word[] }
   /** `shown` is the word whose meaning is on screen: `word` itself when the pair is true. */
   | { kind: 'true-false'; word: Word; shown: Word }
+  /** `parts` is Penny's sentence cut where the word stands; `answer` is the word as it stands there. */
+  | { kind: 'context-blank'; word: Word; parts: string[]; answer: string }
+  /** `options` are three sentences, each with Penny's note; `answer` is the place of the good one. */
+  | {
+      kind: 'pick-usage'
+      word: Word
+      options: Array<{ sentence: string; note: string }>
+      answer: number
+    }
+  /** `vietnamese` is the sentence to translate; `reference` a good translation. */
+  | { kind: 'translate'; word: Word; vietnamese: string; reference: string }
+  | { kind: 'write-sentence'; word: Word }
+  /** A question of kind `want` that Penny is still writing. It cannot be answered yet. */
+  | { kind: 'pending'; word: Word; want: WrittenKind }
 
 /**
  * What the user answered: the text typed (empty for "I don't know"), the id of the option
- * picked, or true/false.
+ * picked (for `pick-usage`, the place of the sentence, as text), or true/false.
  */
 export type Response = string | boolean
 
@@ -127,8 +170,9 @@ export function scramble(term: string, random: Random = Math.random): string | n
 /**
  * A question of one kind about `word`, or null when that kind cannot be asked about it.
  * `pool` is every word in the notebook: the wrong answers are taken from it.
- * `type-term` and `listen-type` can always be asked (whether the browser can speak is up to
- * the caller: see `availableKinds`).
+ * `type-term`, `listen-type` and `write-sentence` can always be asked (whether the browser
+ * can speak, and whether Penny can grade, is up to the caller). The kinds Penny writes
+ * beforehand cannot be made here: null (see `fromWritten`).
  */
 export function makeQuestion(
   word: Word,
@@ -139,7 +183,13 @@ export function makeQuestion(
   switch (kind) {
     case 'type-term':
     case 'listen-type':
+    case 'write-sentence':
       return { kind, word }
+
+    case 'context-blank':
+    case 'pick-usage':
+    case 'translate':
+      return null
 
     case 'unscramble': {
       const letters = scramble(word.term, random)
@@ -207,8 +257,8 @@ export function retryQuestion(
   random: Random = Math.random,
   kinds: readonly Kind[] = availableKinds(),
 ): Question {
-  // -1 when the kind is not among `kinds`: the first kind is then the next one.
-  const start = kinds.indexOf(previous.kind)
+  // -1 when the kind is not among `kinds` (one of Penny's, say): the first kind is then next.
+  const start = (kinds as readonly string[]).indexOf(previous.kind)
   // The last step comes back round to the same kind, made afresh.
   for (let step = 1; step <= kinds.length; step++) {
     const kind = kinds[(start + step) % kinds.length]!
@@ -231,8 +281,50 @@ export function grade(question: Question, response: Response, pool: Word[] = [])
     case 'choose-meaning':
     case 'choose-term':
       return response === question.word.id ? 'exact' : 'wrong'
+    case 'pick-usage':
+      return response === String(question.answer) ? 'exact' : 'wrong'
+    case 'context-blank':
+      return typeof response === 'string' ? gradeInContext(question, response, pool) : 'wrong'
+    // Penny grades these (see SentenceCard), and a pending question cannot be answered.
+    case 'translate':
+    case 'write-sentence':
+    case 'pending':
+      return 'wrong'
     default:
       return typeof response === 'string' ? gradeTyped(response, question.word, pool) : 'wrong'
+  }
+}
+
+/**
+ * A typed answer to a `context-blank` question: right when it is the word as the sentence
+ * uses it ("kept up with"). The word in another form ("keep up with" where the sentence needs
+ * "kept up with") is right but for a slip, like a spelling mistake.
+ */
+function gradeInContext(
+  question: Extract<Question, { kind: 'context-blank' }>,
+  response: string,
+  pool: Word[],
+): TypedGrade {
+  const { word, answer } = question
+  const inSentence = gradeTyped(response, { ...word, term: answer }, pool)
+  if (inSentence !== 'wrong') return inSentence
+  return gradeTyped(response, word, pool) === 'wrong' ? 'wrong' : 'close'
+}
+
+/** A question Penny wrote, about `word`, ready to ask. */
+export function fromWritten(word: Word, written: WrittenQuestion): Question {
+  switch (written.kind) {
+    case 'context-blank':
+      return { kind: 'context-blank', word, parts: written.parts, answer: written.answer }
+    case 'pick-usage':
+      return { kind: 'pick-usage', word, options: written.options, answer: written.answer }
+    case 'translate':
+      return {
+        kind: 'translate',
+        word,
+        vietnamese: written.vietnamese,
+        reference: written.reference,
+      }
   }
 }
 

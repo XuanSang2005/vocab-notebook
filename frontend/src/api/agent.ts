@@ -95,3 +95,84 @@ export function fillWord(term: string, context?: FillWordContext): Promise<WordF
     json('POST', context === undefined ? { term } : { term, context }),
   )
 }
+
+/**
+ * The review questions Penny writes beforehand: a new sentence with the word left out, three
+ * sentences to pick the good one from, and a Vietnamese sentence to translate.
+ */
+export type WrittenKind = 'context-blank' | 'pick-usage' | 'translate'
+
+/** One question Penny wrote, as POST /api/agent/practice-questions sends it. */
+export type WrittenQuestion =
+  | {
+      wordId: string
+      kind: 'context-blank'
+      /** The sentence cut at each place the word stands: the gaps go between the parts. */
+      parts: string[]
+      /** The word as the sentence uses it, for example "kept up with". */
+      answer: string
+    }
+  | {
+      wordId: string
+      kind: 'pick-usage'
+      /** Three sentences, in the order to show them, each with a note (in Vietnamese) on why it is right or wrong. */
+      options: Array<{ sentence: string; note: string }>
+      /** The place of the good sentence in `options`. */
+      answer: number
+    }
+  | {
+      wordId: string
+      kind: 'translate'
+      /** The sentence to put into English. */
+      vietnamese: string
+      /** A good translation that uses the word, shown once the learner has answered. */
+      reference: string
+    }
+
+/** How long writing a few questions may take before the review asks other kinds instead. */
+const QUESTIONS_TIMEOUT = 30_000
+
+/**
+ * Asks Penny to write review questions about a few words (at most 8). Resolves with those it
+ * wrote, which may be fewer than asked; rejects with an `ApiError` when it cannot answer.
+ */
+export async function practiceQuestions(
+  items: Array<{ wordId: string; kind: WrittenKind }>,
+): Promise<WrittenQuestion[]> {
+  const answer = await request<{ questions: WrittenQuestion[] }>('/api/agent/practice-questions', {
+    ...json('POST', { items }),
+    signal: AbortSignal.timeout(QUESTIONS_TIMEOUT),
+  })
+  return answer.questions
+}
+
+/** The kinds of question where the learner writes a sentence and Penny grades it. */
+export type GradedKind = 'translate' | 'write-sentence'
+
+/** How Penny judged a sentence: right, right but for a small slip, or wrong. */
+export interface SentenceGrade {
+  verdict: 'correct' | 'minor' | 'wrong'
+  /** One or two short sentences, in Vietnamese. */
+  feedback: string
+  /** The sentence put right or made more natural; empty when it needs nothing. */
+  better: string
+}
+
+/** How long grading a sentence may take before the learner is offered to judge it themselves. */
+const GRADE_TIMEOUT = 25_000
+
+/**
+ * Asks Penny to grade a sentence the learner wrote with one of their words. `source` is the
+ * Vietnamese sentence of a translation. Rejects with an `ApiError` when it cannot answer.
+ */
+export function gradeSentence(input: {
+  wordId: string
+  kind: GradedKind
+  answer: string
+  source?: string
+}): Promise<SentenceGrade> {
+  return request<SentenceGrade>('/api/agent/grade-sentence', {
+    ...json('POST', input),
+    signal: AbortSignal.timeout(GRADE_TIMEOUT),
+  })
+}

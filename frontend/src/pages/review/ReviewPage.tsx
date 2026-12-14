@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { AGENT_CONNECTED, practiceQuestions } from '../../api/agent.ts'
 import { reviewsApi } from '../../api/reviews.ts'
 import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
@@ -25,9 +26,11 @@ import {
   withDeliveries,
   type RecordedAnswer,
 } from './progress.ts'
+import { itemKey, levelOf, pendingItems, planQuiz, settlePending, type Level } from './plan.ts'
 import { Progress } from './Progress.tsx'
-import { QuestionCard, sheetFrame, type Outcome } from './QuestionCard.tsx'
-import { availableKinds, buildQuiz, retryQuestion, shuffle, type Kind } from './quiz.ts'
+import { sheetFrame, type Outcome } from './QuestionCard.tsx'
+import { availableKinds, retryQuestion, shuffle, type LocalKind } from './quiz.ts'
+import { ReviewCard } from './ReviewCard.tsx'
 import {
   answer,
   deckCounts,
@@ -209,6 +212,11 @@ interface ReviewState {
   available: number
   /** The words of the round on screen (the deck, or the missed words when practising them). */
   round: Word[]
+  /**
+   * Word id → how far along the word is, which decides its kind of question (see `planQuiz`).
+   * Missing in a review kept before levels were: its words count as new.
+   */
+  levels?: Record<string, Level>
   session: Session
   /** Counts every answer and restart (see the `key` of the question card). */
   moves: number
@@ -234,13 +242,27 @@ function wordsStillThere(review: ReviewState, pool: Word[]): boolean {
   )
 }
 
+/** How many questions Penny is asked to write at a time: few, so the first ones come quickly. */
+const WRITE_AT_ONCE = 4
+
+/** The questions about `words`, in a new random order. */
+function quizFor(
+  words: Word[],
+  levels: Record<string, Level>,
+  pool: Word[],
+  kinds: readonly LocalKind[],
+) {
+  return planQuiz(shuffle(words), levels, pool, { kinds, ai: AGENT_CONNECTED })
+}
+
 /** A new review of `deck`. */
 function newReview(
   scopeKey: string,
   mode: ReviewState['mode'],
   deck: Word[],
+  levels: Record<string, Level>,
   pool: Word[],
-  kinds: readonly Kind[],
+  kinds: readonly LocalKind[],
   extra: Pick<ReviewState, 'counts' | 'available'>,
 ): ReviewState {
   return {
@@ -248,7 +270,8 @@ function newReview(
     mode,
     deck,
     round: deck,
-    session: startSession(buildQuiz(shuffle(deck), pool, Math.random, kinds)),
+    levels,
+    session: startSession(quizFor(deck, levels, pool, kinds)),
     moves: 0,
     answers: [],
     results: {},
@@ -288,7 +311,8 @@ function ReviewSession({
     }
     if (due.length === 0) return null
     const deck = due.map((item) => item.word)
-    return newReview(scopeKey, 'due', deck, pool, kinds, {
+    const levels = Object.fromEntries(due.map((item) => [item.word.id, levelOf(item.review.state)]))
+    return newReview(scopeKey, 'due', deck, levels, pool, kinds, {
       counts: deckCounts(due),
       available: deck.length,
     })
@@ -387,6 +411,32 @@ function ReviewSession({
     if (batch.length > 0) deliver(batch).catch(() => undefined)
   }, [dropped])
 
+  // Penny writes the questions that are pending, a few at a time. Each one she writes takes
+  // its place in the queue; one she cannot write (or all, when she cannot be reached) becomes
+  // a question of the app's own. A question already asked for is not asked for again.
+  const asking = useRef(new Set<string>())
+  const queue = review?.session.queue
+  useEffect(() => {
+    if (!queue) return
+    const items = pendingItems(queue).filter(
+      (item) => !asking.current.has(itemKey(item.wordId, item.kind)),
+    )
+    for (let start = 0; start < items.length; start += WRITE_AT_ONCE) {
+      const chunk = items.slice(start, start + WRITE_AT_ONCE)
+      const keys = chunk.map((item) => itemKey(item.wordId, item.kind))
+      for (const key of keys) asking.current.add(key)
+
+      const settle = (written: Parameters<typeof settlePending>[2]) => {
+        for (const key of keys) asking.current.delete(key)
+        const now = latest.current
+        if (!now) return
+        const settled = settlePending(now.session.queue, chunk, written, pool)
+        commit({ ...now, session: { ...now.session, queue: settled } })
+      }
+      practiceQuestions(chunk).then(settle, () => settle(null))
+    }
+  }, [queue, pool, commit])
+
   if (!review) {
     return (
       <div className="relative mt-24 sm:mt-28">
@@ -396,8 +446,10 @@ function ReviewSession({
           place={place}
           onPractise={() => {
             const deck = pickForPractice(candidates)
+            // Nothing is due, so these words have been met before: ask them to be used.
+            const levels = Object.fromEntries(deck.map((word) => [word.id, 'review' as const]))
             commit(
-              newReview(scopeKey, 'practice', deck, pool, kinds, {
+              newReview(scopeKey, 'practice', deck, levels, pool, kinds, {
                 counts: { due: 0, fresh: 0 },
                 available: candidates.length,
               }),
@@ -459,7 +511,7 @@ function ReviewSession({
     commit({
       ...now,
       round: words,
-      session: startSession(buildQuiz(shuffle(words), pool, Math.random, kinds)),
+      session: startSession(quizFor(words, now.levels ?? {}, pool, kinds)),
       moves: now.moves + 1,
     })
   }
@@ -491,7 +543,7 @@ function ReviewSession({
           className="absolute right-8 bottom-full w-24 sm:right-12 sm:w-28"
         />
         {current ? (
-          <QuestionCard
+          <ReviewCard
             key={moves}
             question={current}
             topic={topic}
@@ -500,6 +552,14 @@ function ReviewSession({
             focusOnMount={moves > 0}
             lastCard={session.queue.length === 1}
             onNext={goOn}
+            onSkipPending={() => {
+              const now = latest.current
+              const asked = now?.session.queue.at(0)
+              if (!now || asked?.kind !== 'pending') return
+              const item = [{ wordId: asked.word.id, kind: asked.want }]
+              const settled = settlePending(now.session.queue, item, null, pool)
+              commit({ ...now, session: { ...now.session, queue: settled } })
+            }}
           />
         ) : (
           <Summary

@@ -24,6 +24,13 @@ vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn() } }))
 vi.mock('../../api/reviews.ts', () => ({
   reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn() },
 }))
+// Penny's kinds of question have their own tests (ReviewPage.penny.test.tsx): here she is
+// not connected, so every word is asked with the app's own kinds.
+vi.mock('../../api/agent.ts', () => ({
+  AGENT_CONNECTED: false,
+  practiceQuestions: vi.fn(),
+  gradeSentence: vi.fn(),
+}))
 // The daily goal under the result has its own tests (GoalNote.test.tsx): here it stays loading.
 vi.mock('../../api/progress.ts', () => ({ progressApi: { get: () => new Promise(() => {}) } }))
 

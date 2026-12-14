@@ -14,15 +14,35 @@ export type ReviewRating = Grade
 
 /**
  * Questions where the answer is shown and the learner picks it: easier than recalling it, so
- * a right answer is at most Good.
+ * a right answer is at most Good. `pick-usage` (which of three sentences uses the word well)
+ * is written by the AI helper.
  */
-export const RECOGNITION_KINDS = ['choose-meaning', 'choose-term', 'true-false'] as const
+export const RECOGNITION_KINDS = [
+  'choose-meaning',
+  'choose-term',
+  'true-false',
+  'pick-usage',
+] as const
 
 /**
  * Questions where the learner produces the answer (types it, puts it together): a right answer
- * is real recall, and a quick one is Easy.
+ * is real recall, and a quick one is Easy. `context-blank` (the word left out of a sentence
+ * the learner has never seen) is written by the AI helper.
  */
-export const RECALL_KINDS = ['type-term', 'fill-blank', 'unscramble', 'listen-type'] as const
+export const RECALL_KINDS = [
+  'type-term',
+  'fill-blank',
+  'unscramble',
+  'listen-type',
+  'context-blank',
+] as const
+
+/**
+ * Questions where the learner writes a whole sentence with the word (translates one, or makes
+ * one up) and the AI helper grades it. A right answer is Good however fast it came: writing a
+ * sentence takes as long as it takes, so speed says nothing about how well the word is known.
+ */
+export const PRODUCTION_KINDS = ['translate', 'write-sentence'] as const
 
 /**
  * A right answer to a recognition question that took longer than this (in milliseconds) is
@@ -36,12 +56,23 @@ export const SLOW_RECOGNITION_MS = 15_000
  */
 export const FAST_RECALL_MS = 5_000
 
+/**
+ * Kinds that need more reading than the others before the learner can answer, and the limits
+ * (in milliseconds) used for them in place of SLOW_RECOGNITION_MS and FAST_RECALL_MS.
+ */
+export const KIND_TIME_LIMITS: Readonly<Record<string, { slow?: number; fast?: number }>> = {
+  /** Three whole sentences to read and weigh. */
+  'pick-usage': { slow: 40_000 },
+  /** A whole new sentence to read before the gap makes sense. */
+  'context-blank': { fast: 10_000 },
+}
+
 export interface QuizAnswer {
   /** Whether the quiz marked the answer right. */
   correct: boolean
   /**
-   * True when a right typed answer had a small spelling slip (one letter off, say). Left out,
-   * null or false: the answer was exact.
+   * True when a right typed answer had a small spelling slip (one letter off, say), or a right
+   * sentence a small mistake. Left out, null or false: the answer was exact.
    */
   typo?: boolean | null
   /** The question kind, for example "choose-meaning". An unknown kind counts as recognition. */
@@ -55,25 +86,37 @@ export function isRecallKind(kind: string): boolean {
   return (RECALL_KINDS as readonly string[]).includes(kind)
 }
 
+/** True for the kinds where the learner wrote a whole sentence (PRODUCTION_KINDS). */
+export function isProductionKind(kind: string): boolean {
+  return (PRODUCTION_KINDS as readonly string[]).includes(kind)
+}
+
 /**
  * The FSRS rating for one quiz answer:
  *
- * | Answer                        | Rating                                      |
- * | ----------------------------- | ------------------------------------------- |
- * | wrong (any kind)              | Again                                       |
- * | right, recognition (or other) | Good; Hard when slower than 15 s            |
- * | right, recall (typed)         | Good; Easy when faster than 5 s             |
- * | right, with a spelling slip   | Hard, whatever the kind or speed            |
+ * | Answer                          | Rating                                              |
+ * | ------------------------------- | --------------------------------------------------- |
+ * | wrong (any kind)                | Again                                               |
+ * | right, recognition (or other)   | Good; Hard when slower than 15 s (pick-usage: 40 s) |
+ * | right, recall (typed)           | Good; Easy when faster than 5 s (context-blank: 10 s) |
+ * | right, production (a sentence)  | Good, whatever the speed                            |
+ * | right, with a slip              | Hard, whatever the kind or speed                    |
+ *
+ * For a production question a "slip" is a sentence the helper judged right but for a small
+ * mistake of grammar or spelling.
  */
 export function ratingFor(answer: QuizAnswer): ReviewRating {
   if (!answer.correct) return Rating.Again
   if (answer.typo) return Rating.Hard
+  if (isProductionKind(answer.kind)) return Rating.Good
 
   const ms = answer.ms ?? null
+  // The kind is whatever the client sent: only the table's own entries count.
+  const limits = Object.hasOwn(KIND_TIME_LIMITS, answer.kind) ? KIND_TIME_LIMITS[answer.kind]! : {}
   if (isRecallKind(answer.kind)) {
-    return ms !== null && ms < FAST_RECALL_MS ? Rating.Easy : Rating.Good
+    return ms !== null && ms < (limits.fast ?? FAST_RECALL_MS) ? Rating.Easy : Rating.Good
   }
-  return ms !== null && ms > SLOW_RECOGNITION_MS ? Rating.Hard : Rating.Good
+  return ms !== null && ms > (limits.slow ?? SLOW_RECOGNITION_MS) ? Rating.Hard : Rating.Good
 }
 
 /** How the API names a card's FSRS state. The column stores the number (ts-fsrs `State`). */
