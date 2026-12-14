@@ -55,6 +55,16 @@ export interface QuizAnswer {
   answeredAt?: string | null
 }
 
+/** One entry of GET /api/reviews/missed: a word answered wrongly in the period. */
+export interface MissedWord {
+  word: Word
+  review: ReviewStatus
+  /** How many wrong answers it had in the period, retries in the same review included. */
+  misses: number
+  /** ISO 8601: when the latest of them was given. */
+  lastMissedAt: string
+}
+
 /** One entry of the answer to POST /api/reviews: when the word comes back. */
 export interface ReviewResult {
   wordId: string
@@ -72,6 +82,9 @@ export const REVIEW_LIMITS = {
   answersMax: 200,
   /** An answer time above this (one hour) is refused. */
   msMax: 3_600_000,
+  /** GET /api/reviews/missed: days back when `days` is left out, and the most. */
+  missedDaysDefault: 7,
+  missedDaysMax: 90,
 }
 
 const MINUTE = 60_000
@@ -96,4 +109,17 @@ export function timeUntil(when: string | Date, now: number = Date.now()): string
   if (days < 31) return `in ${plural(days, 'day')}`
   if (days < 365) return `in ${plural(Math.round(days / 30), 'month')}`
   return `in ${plural(Math.round(days / 365), 'year')}`
+}
+
+/**
+ * How long ago `when` was, in a few words: "just now", "10 min ago", "3 hours ago",
+ * "yesterday", "4 days ago". Rounded down, so a day only counts once it is over.
+ */
+export function timeAgo(when: string | Date, now: number = Date.now()): string {
+  const ms = now - new Date(when).getTime()
+  if (!Number.isFinite(ms) || ms < MINUTE) return 'just now'
+  if (ms < HOUR) return `${Math.floor(ms / MINUTE)} min ago`
+  if (ms < DAY) return `${plural(Math.floor(ms / HOUR), 'hour')} ago`
+  const days = Math.floor(ms / DAY)
+  return days === 1 ? 'yesterday' : `${days} days ago`
 }

@@ -17,7 +17,7 @@ vi.mock('../../api/words.ts', async (importOriginal) => {
 })
 vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn() } }))
 vi.mock('../../api/reviews.ts', () => ({
-  reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn() },
+  reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn(), missed: vi.fn() },
 }))
 vi.mock('../../api/progress.ts', () => ({ progressApi: { get: () => new Promise(() => {}) } }))
 vi.mock('../../api/agent.ts', () => ({
@@ -71,6 +71,7 @@ beforeEach(() => {
   for (const mock of [listWords, listDue, record, write, grade]) mock.mockReset()
   listWords.mockResolvedValue(WORDS)
   vi.mocked(topicsApi.list).mockResolvedValue([])
+  vi.mocked(reviewsApi.missed).mockResolvedValue([])
   record.mockImplementation(async (answers) =>
     [...new Set(answers.map((one) => one.wordId))].map((wordId): ReviewResult => ({
       wordId,

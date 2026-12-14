@@ -136,7 +136,19 @@ function StatsCards({ stats, progress }: { stats: ProgressStats; progress?: Prog
           <WeeklyAdded weeks={wordsAdded} />
         </Card>
 
-        <Card title="Hardest words" titleId="hardest-title" order={5}>
+        <Card
+          title="Hardest words"
+          titleId="hardest-title"
+          order={5}
+          aside={
+            <Link
+              to={paths.missed}
+              className="inline-flex min-h-11 items-center rounded-full text-sm font-medium text-grape underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-grape"
+            >
+              All missed words
+            </Link>
+          }
+        >
           {hardest.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 py-6 text-center">
               <span className="flex size-12 items-center justify-center rounded-full bg-mint">

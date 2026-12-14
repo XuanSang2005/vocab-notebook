@@ -144,12 +144,16 @@ export const REVIEW_LIMITS = {
   kindMax: 30,
   /** An answer time above one hour is not a real answer time. */
   msMax: 3_600_000,
+  /** GET /api/reviews/missed: how many days back when `days` is left out, and the most. */
+  missedDaysDefault: 7,
+  missedDaysMax: 90,
 }
 
 export const REVIEW_MESSAGES = {
   topicNotUuid: 'Topic must be a topic id.',
   topicNotUuidOrUnsorted: 'Topic must be a topic id or "unsorted".',
   limitNotWhole: `Limit must be a whole number from 1 to ${REVIEW_LIMITS.dueMax}.`,
+  daysNotWhole: `Days must be a whole number from 1 to ${REVIEW_LIMITS.missedDaysMax}.`,
   answersNotList: 'Answers must be a list.',
   answersEmpty: 'Send at least one answer.',
   answersTooMany: `Send at most ${REVIEW_LIMITS.answersMax} answers at a time.`,

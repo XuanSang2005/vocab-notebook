@@ -7,7 +7,7 @@ import { reviewsApi } from '../../api/reviews.ts'
 import { topicsApi } from '../../api/topics.ts'
 import { ApiError, wordsApi } from '../../api/words.ts'
 import { installFakeSpeech } from '../../test/fakeSpeech.ts'
-import type { DueItem, QuizAnswer, ReviewResult } from '../../types/review.ts'
+import type { DueItem, MissedWord, QuizAnswer, ReviewResult } from '../../types/review.ts'
 import type { Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { forgetDeliveries } from './progress.ts'
@@ -22,7 +22,7 @@ vi.mock('../../api/words.ts', async (importOriginal) => {
 
 vi.mock('../../api/topics.ts', () => ({ topicsApi: { list: vi.fn() } }))
 vi.mock('../../api/reviews.ts', () => ({
-  reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn() },
+  reviewsApi: { due: vi.fn(), summary: vi.fn(), record: vi.fn(), missed: vi.fn() },
 }))
 // Penny's kinds of question have their own tests (ReviewPage.penny.test.tsx): here she is
 // not connected, so every word is asked with the app's own kinds.
@@ -39,6 +39,7 @@ const listTopics = vi.mocked(topicsApi.list)
 const listDue = vi.mocked(reviewsApi.due)
 const getSummary = vi.mocked(reviewsApi.summary)
 const record = vi.mocked(reviewsApi.record)
+const listMissed = vi.mocked(reviewsApi.missed)
 
 const MINUTE = 60_000
 const DAY = 24 * 60 * MINUTE
@@ -180,6 +181,9 @@ beforeEach(() => {
   listDue.mockReset()
   getSummary.mockReset()
   record.mockReset()
+  listMissed.mockReset()
+  // Nothing missed lately, unless a test says otherwise.
+  listMissed.mockResolvedValue([])
   listWords.mockResolvedValue(WORDS)
   listTopics.mockResolvedValue([TRIPS])
   serveDue(WORDS)
@@ -950,5 +954,109 @@ describe('ReviewPage', () => {
       expect(await prompt()).toBe('zeal')
       expect(screen.getByText('pick the meaning')).toBeInTheDocument()
     })
+  })
+})
+
+describe('ReviewPage, the words missed lately', () => {
+  /** A word as GET /api/reviews/missed sends it. */
+  const missedEntry = (one: Word, misses: number): MissedWord => ({
+    word: one,
+    review: { due: '2026-01-05T10:00:00.000Z', state: 'relearning', reps: 4, lapses: 1 },
+    misses,
+    lastMissedAt: '2026-01-04T10:00:00.000Z',
+  })
+
+  it('reviews the words missed in the period of the address', async () => {
+    const user = userEvent.setup()
+    listMissed.mockResolvedValue([missedEntry(WORDS[0]!, 3), missedEntry(WORDS[1]!, 1)])
+    renderAt('/app/review?missed=7')
+
+    expect(await prompt()).toBe('layover')
+    expect(listMissed).toHaveBeenCalledWith({ days: 7, topic: undefined })
+    expect(listDue).not.toHaveBeenCalled()
+    expect(screen.getByText('Missed in the last 7 days: 2 words')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to missed words' })).toHaveAttribute(
+      'href',
+      '/app/review/missed',
+    )
+
+    await answerRight(user, 'layover')
+    await answerRight(user, 'giddy')
+    await waitFor(() => expect(sentAnswers()).toHaveLength(2))
+    // A review of missed words does not offer itself again at the end.
+    expect(screen.queryByText(/You missed/)).not.toBeInTheDocument()
+  })
+
+  it('asks for one topic’s missed words, and says how many of them it asks', async () => {
+    const many = Array.from({ length: 25 }, (_, index) =>
+      missedEntry(word(`m${index}`, `term${index}`, `meaning ${index}`, null, 't1'), 1),
+    )
+    listWords.mockResolvedValue([...WORDS, ...many.map((entry) => entry.word)])
+    listMissed.mockResolvedValue(many)
+    renderAt('/app/review?missed=30&topic=t1')
+
+    await prompt()
+    expect(listMissed).toHaveBeenCalledWith({ days: 30, topic: 't1' })
+    expect(screen.getByText('Trips: Missed in the last 30 days: 20 of 25')).toBeInTheDocument()
+  })
+
+  it('says so when nothing was missed', async () => {
+    renderAt('/app/review?missed=7')
+
+    expect(await prompt()).toBe('No missed words')
+    expect(
+      screen.getByText('You answered every word in your notebook right in the last 7 days.'),
+    ).toBeInTheDocument()
+  })
+
+  it('treats a period it cannot read as an ordinary review', async () => {
+    renderAt('/app/review?missed=forever')
+
+    expect(await prompt()).toBe('layover')
+    expect(listDue).toHaveBeenCalled()
+    expect(screen.getByText('6 new words')).toBeInTheDocument()
+  })
+
+  it('offers the missed words when everything is caught up', async () => {
+    listDue.mockResolvedValue([])
+    getSummary.mockResolvedValue({
+      dueNow: 0,
+      dueToday: 0,
+      newCount: 0,
+      reviewedToday: 0,
+      nextDueAt: null,
+    })
+    listMissed.mockResolvedValue([missedEntry(WORDS[0]!, 2)])
+    renderAt('/app/review?topic=t1')
+
+    expect(await screen.findByText('You missed 1 word in the last 7 days.')).toBeInTheDocument()
+    expect(listMissed).toHaveBeenCalledWith({ days: 7, topic: 't1' })
+    expect(screen.getByRole('link', { name: 'Review it' })).toHaveAttribute(
+      'href',
+      '/app/review?missed=7&topic=t1',
+    )
+    expect(screen.getByRole('link', { name: 'See the list' })).toHaveAttribute(
+      'href',
+      '/app/review/missed',
+    )
+  })
+
+  it('offers the missed words on the result, once the answers are saved', async () => {
+    const user = userEvent.setup()
+    serveDue([WORDS[0]!])
+    listMissed.mockResolvedValue([missedEntry(WORDS[3]!, 1), missedEntry(WORDS[4]!, 2)])
+    renderAt('/app/review')
+
+    expect(await prompt()).toBe('layover')
+    await answerRight(user, 'layover')
+
+    expect(await screen.findByText('You missed 2 words in the last 7 days.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Review them' })).toHaveAttribute(
+      'href',
+      '/app/review?missed=7',
+    )
+    // Asked only once the answers were saved, so the count includes them.
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(listMissed).toHaveBeenCalledTimes(1)
   })
 })

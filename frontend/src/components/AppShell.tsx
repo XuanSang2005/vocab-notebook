@@ -33,7 +33,7 @@ export function AppShell() {
   // Which of the four links the page belongs to. Every page that is not the review, the
   // statistics or part of the library lives under the topics.
   let section: 'topics' | 'review' | 'stats' | 'library' = 'topics'
-  if (pathname === paths.review) section = 'review'
+  if (pathname === paths.review || pathname === paths.missed) section = 'review'
   else if (pathname === paths.stats) section = 'stats'
   else if (pathname === paths.library || pathname.startsWith(`${paths.library}/`)) {
     section = 'library'

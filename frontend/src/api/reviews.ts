@@ -1,4 +1,10 @@
-import type { DueItem, QuizAnswer, ReviewResult, ReviewSummary } from '../types/review.ts'
+import type {
+  DueItem,
+  MissedWord,
+  QuizAnswer,
+  ReviewResult,
+  ReviewSummary,
+} from '../types/review.ts'
 import type { MasteryMap } from '../types/mastery.ts'
 import { json, request } from './http.ts'
 
@@ -30,6 +36,13 @@ export const reviewsApi = {
    * `topic` is a topic's id, or `unsorted` for the words without a topic; left out, every word.
    */
   mastery: (topic?: string) => request<MasteryMap>(`/api/reviews/mastery${query({ topic })}`),
+
+  /**
+   * The words answered wrongly in the last `days` days (1 to 90; the server's default is 7),
+   * the most missed first. `topic` is a topic's id, or `unsorted`; left out, every word.
+   */
+  missed: ({ days, topic }: { days?: number; topic?: string } = {}) =>
+    request<MissedWord[]>(`/api/reviews/missed${query({ days, topic })}`),
 
   /**
    * Saves answers (1 to 200) and answers with when each word comes back. Rejects with status

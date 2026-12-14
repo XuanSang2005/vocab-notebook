@@ -4,9 +4,12 @@ import type { Word } from '../../types/word.ts'
 import type { Question } from './quiz.ts'
 import {
   answer,
+  dayLabel,
   deckCounts,
   dueDeck,
+  parseMissedDays,
   parseScope,
+  scopeParam,
   pickForPractice,
   startSession,
   wordsInScope,
@@ -124,5 +127,38 @@ describe('pickForPractice', () => {
     const words = [A, B]
     pickForPractice(words, 20, () => 0)
     expect(words).toEqual([A, B])
+  })
+})
+
+describe('parseMissedDays', () => {
+  it.each([
+    ['7', 7],
+    ['30', 30],
+    ['1', 1],
+    ['90', 90],
+  ])('reads %s as %i days', (value, days) => {
+    expect(parseMissedDays(value)).toBe(days)
+  })
+
+  it.each([null, '', '0', '91', '2.5', '-3', 'week', '7d'])(
+    'reads %s as no missed review',
+    (value) => {
+      expect(parseMissedDays(value)).toBeNull()
+    },
+  )
+})
+
+describe('scopeParam', () => {
+  it('gives the topic value of the address back', () => {
+    expect(scopeParam({ kind: 'all' })).toBeNull()
+    expect(scopeParam({ kind: 'unsorted' })).toBe('unsorted')
+    expect(scopeParam({ kind: 'topic', id: 't1' })).toBe('t1')
+  })
+})
+
+describe('dayLabel', () => {
+  it('says "day" for one, and counts the others', () => {
+    expect(dayLabel(1)).toBe('day')
+    expect(dayLabel(7)).toBe('7 days')
   })
 })

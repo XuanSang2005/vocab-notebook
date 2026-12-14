@@ -33,9 +33,12 @@ import { availableKinds, retryQuestion, shuffle, type LocalKind } from './quiz.t
 import { ReviewCard } from './ReviewCard.tsx'
 import {
   answer,
+  dayLabel,
   deckCounts,
   dueDeck,
+  parseMissedDays,
   parseScope,
+  scopeParam,
   pickForPractice,
   startSession,
   wordsInScope,
@@ -61,13 +64,20 @@ export function ReviewPage() {
   const [params] = useSearchParams()
   const topicParam = params.get('topic')
   const scope = parseScope(topicParam)
+  const missedDays = parseMissedDays(params.get('missed'))
+  // Which review this is: a different one starts from the beginning.
+  const reviewKey = `${topicParam ?? ''}${missedDays ? `|missed:${missedDays}` : ''}`
   const wordsLoad = useLoad('words', () => wordsApi.list())
   const topicsLoad = useLoad('topics', () => topicsApi.list())
-  const dueLoad = useLoad(`review-due:${topicParam ?? ''}`, () =>
-    scope.kind === 'topic'
-      ? reviewsApi.due({ topic: scope.id })
-      : // The server knows topics, not "unsorted": ask for more, and keep the unsorted ones.
-        reviewsApi.due(scope.kind === 'unsorted' ? { limit: REVIEW_LIMITS.dueMax } : {}),
+  const dueLoad = useLoad(`review-due:${reviewKey}`, () =>
+    missedDays
+      ? reviewsApi
+          .missed({ days: missedDays, topic: topicParam ?? undefined })
+          .then((missed) => missed.map(({ word, review }): DueItem => ({ word, review })))
+      : scope.kind === 'topic'
+        ? reviewsApi.due({ topic: scope.id })
+        : // The server knows topics, not "unsorted": ask for more, and keep the unsorted ones.
+          reviewsApi.due(scope.kind === 'unsorted' ? { limit: REVIEW_LIMITS.dueMax } : {}),
   )
 
   const words = wordsLoad.data
@@ -78,10 +88,11 @@ export function ReviewPage() {
 
   usePageTitle(topic ? `Review: ${topic.name}` : 'Review')
 
-  // The topic the review was started from, to go back to. A review of every word has none:
-  // the top bar already leads everywhere.
-  const exit =
-    scope.kind === 'all'
+  // The topic the review was started from, or the list of missed words, to go back to. A
+  // review of every word has none: the top bar already leads everywhere.
+  const exit = missedDays
+    ? { to: paths.missed, label: 'Back to missed words' }
+    : scope.kind === 'all'
       ? null
       : scope.kind === 'unsorted'
         ? { to: paths.unsorted, label: 'Back to Unsorted' }
@@ -137,14 +148,28 @@ export function ReviewPage() {
           </Link>
         </section>
       )
+    } else if (missedDays && due.length === 0) {
+      content = (
+        <section className="rounded-3xl border border-dashed border-ink/20 px-6 py-12 text-center">
+          <h2 className="font-display text-2xl tracking-tight">No missed words</h2>
+          <p className="mt-2 text-ink-soft">
+            You answered every word {place} right in the last {dayLabel(missedDays)}.
+          </p>
+          <Link to={paths.review} className={`${primaryButton} mt-6 min-h-11`}>
+            Go to your review
+          </Link>
+        </section>
+      )
     } else {
       content = (
         <ReviewSession
           // A different topic in the address is a different review: start from the beginning.
-          key={topicParam ?? ''}
-          scopeKey={topicParam ?? ''}
+          key={reviewKey}
+          scopeKey={reviewKey}
+          missedDays={missedDays}
           scope={scope}
           due={dueDeck(due, scope)}
+          missedTotal={due.length}
           candidates={inScope}
           pool={words}
           topics={topics}
@@ -183,11 +208,15 @@ export function ReviewPage() {
 }
 
 interface ReviewSessionProps {
-  /** Which review this is (the `topic` value of the address), to tell a saved one apart. */
+  /** Which review this is (from the address), to tell a saved one apart. */
   scopeKey: string
   scope: Scope
+  /** For a review of the words missed lately: how many days back. Null otherwise. */
+  missedDays: number | null
   /** The words due now and the new ones, at most 20, as the server ranks them. */
   due: DueItem[]
+  /** For a review of missed words: how many were missed in all (the review asks at most 20). */
+  missedTotal: number
   /** Every word of the scope, for a practice round when nothing is due. */
   candidates: Word[]
   /** Every word in the notebook: the wrong answers of the questions are taken from it. */
@@ -202,14 +231,19 @@ interface ReviewSessionProps {
 /** Everything about one review in progress. Plain data, so it can be kept in the history entry. */
 interface ReviewState {
   scopeKey: string
-  /** `due`: the words the server says are due. `practice`: picked at random, nothing being due. */
-  mode: 'due' | 'practice'
+  /**
+   * `due`: the words the server says are due. `practice`: picked at random, nothing being due.
+   * `missed`: the words answered wrongly lately, the most missed first.
+   */
+  mode: 'due' | 'practice' | 'missed'
   /** The words this review started with; "Start again" asks them again. */
   deck: Word[]
   /** Of the deck, how many words were due again and how many new (`due` mode). */
   counts: { due: number; fresh: number }
-  /** How many words a practice round could have picked from. */
+  /** How many words a practice round could have picked from, or how many were missed. */
   available: number
+  /** For a review of missed words: how many days back. */
+  missedDays?: number
   /** The words of the round on screen (the deck, or the missed words when practising them). */
   round: Word[]
   /**
@@ -286,7 +320,9 @@ function newReview(
 function ReviewSession({
   scopeKey,
   scope,
+  missedDays,
   due,
+  missedTotal,
   candidates,
   pool,
   topics,
@@ -312,6 +348,15 @@ function ReviewSession({
     if (due.length === 0) return null
     const deck = due.map((item) => item.word)
     const levels = Object.fromEntries(due.map((item) => [item.word.id, levelOf(item.review.state)]))
+    if (missedDays) {
+      return {
+        ...newReview(scopeKey, 'missed', deck, levels, pool, kinds, {
+          counts: deckCounts(due),
+          available: missedTotal,
+        }),
+        missedDays,
+      }
+    }
     return newReview(scopeKey, 'due', deck, levels, pool, kinds, {
       counts: deckCounts(due),
       available: deck.length,
@@ -468,7 +513,12 @@ function ReviewSession({
   const unsent = review.answers.filter((one) => !one.sent).length
 
   let intro: string
-  if (mode === 'practice') {
+  if (mode === 'missed') {
+    const days = dayLabel(review.missedDays ?? REVIEW_LIMITS.missedDaysDefault)
+    const words =
+      deck.length < available ? `${deck.length} of ${available}` : countLabel(deck.length)
+    intro = `${label ? `${label}: ` : ''}Missed in the last ${days}: ${words}`
+  } else if (mode === 'practice') {
     intro =
       deck.length < available
         ? `Practice: ${deck.length} of ${countLabel(available)} ${place}`
@@ -570,6 +620,7 @@ function ReviewSession({
             saving={sending > 0 || (unsent > 0 && !saveFailed)}
             onRestart={() => restart(deck)}
             onRetryMissed={() => restart(session.missed)}
+            missedTopic={mode === 'missed' ? undefined : scopeParam(scope)}
           />
         )}
       </div>
