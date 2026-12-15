@@ -165,5 +165,6 @@ export const REVIEW_MESSAGES = {
   typoNotBoolean: 'A spelling slip (typo) must be true or false.',
   msNotWhole: `The answer time (ms) must be a whole number from 0 to ${REVIEW_LIMITS.msMax}.`,
   answeredAtNotDate: 'The answer time (answeredAt) must be an ISO 8601 date and time.',
+  chosenWordIdNotUuid: 'The word picked (chosenWordId) must be the id of a word.',
   wordNotFound: 'Word not found.',
 }

@@ -559,7 +559,7 @@ function ReviewSession({
     intro = `${label ? `${label}: ` : ''}${parts.join(' · ')}`
   }
 
-  function goOn({ correct, typo, ms, answeredAt }: Outcome) {
+  function goOn({ correct, typo, ms, answeredAt, chosenWordId }: Outcome) {
     const now = latest.current
     const asked = now?.session.queue.at(0)
     if (!now || !asked) return
@@ -571,7 +571,7 @@ function ReviewSession({
       moves: now.moves + 1,
       answers: [
         ...now.answers,
-        recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt, typo),
+        recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt, typo, chosenWordId),
       ],
     }
     commit(next)

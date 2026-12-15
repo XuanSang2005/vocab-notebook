@@ -53,7 +53,8 @@ export function newAnswerId(): string {
 
 /**
  * A new answer to keep, unsent. `ms` is clamped to what the API accepts. `typo` (a right
- * answer with a spelling slip) is kept only when true.
+ * answer with a spelling slip) is kept only when true, and `chosenWordId` (the word a wrong
+ * answer picked) only when given.
  */
 export function recordAnswer(
   wordId: string,
@@ -62,6 +63,7 @@ export function recordAnswer(
   ms: number,
   answeredAt: Date,
   typo = false,
+  chosenWordId: string | null = null,
 ): RecordedAnswer {
   return {
     id: newAnswerId(),
@@ -69,6 +71,7 @@ export function recordAnswer(
     kind,
     correct,
     ...(typo && { typo: true }),
+    ...(chosenWordId && { chosenWordId }),
     ms: Math.min(Math.max(Math.round(ms), 0), REVIEW_LIMITS.msMax),
     answeredAt: answeredAt.toISOString(),
     sent: false,
@@ -118,12 +121,24 @@ export function markSent(
   return answers.map((answer) => (ids.has(answer.id) ? { ...answer, sent } : answer))
 }
 
-/** What the API takes of an answer. `typo` goes only when true, as older servers refuse it. */
-const toApi = ({ wordId, kind, correct, typo, ms, answeredAt }: RecordedAnswer): QuizAnswer => ({
+/**
+ * What the API takes of an answer. `typo` and `chosenWordId` go only when there is one, as
+ * older servers refuse them.
+ */
+const toApi = ({
+  wordId,
+  kind,
+  correct,
+  typo,
+  chosenWordId,
+  ms,
+  answeredAt,
+}: RecordedAnswer): QuizAnswer => ({
   wordId,
   kind,
   correct,
   ...(typo && { typo: true }),
+  ...(chosenWordId && { chosenWordId }),
   ms,
   answeredAt,
 })
