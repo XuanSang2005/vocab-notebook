@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { reviewsApi } from '../../api/reviews.ts'
 import { useLoad } from '../../api/useLoad.ts'
+import { StoryReviewLink } from '../../components/StoryReviewLink.tsx'
 import { primaryButton, quietButton } from '../../components/styles.ts'
 import { countLabel } from '../../components/word-list/filters.ts'
 import { paths } from '../../routes.ts'
@@ -55,9 +56,12 @@ export function DueToday() {
         {dueToday > 0 && newCount > 0 && (
           <p className="mt-1 text-sm text-ink-soft">{newCount} new</p>
         )}
-        <Link to={paths.review} className={`${primaryButton} mt-4 min-h-11`}>
-          Review now
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <Link to={paths.review} className={`${primaryButton} min-h-11`}>
+            Review now
+          </Link>
+          <StoryReviewLink due={dueNow + newCount} />
+        </div>
       </Panel>
     )
   }
