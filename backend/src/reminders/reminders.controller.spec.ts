@@ -176,6 +176,10 @@ describe('reminders', () => {
           { ...subscription(), endpoint: 'https://localhost/abc' },
           REMINDER_MESSAGES.endpointNotUrl,
         ],
+        [
+          { ...subscription(), endpoint: 'https://evil.example/abc' },
+          REMINDER_MESSAGES.endpointNotPushService,
+        ],
         [{ endpoint: subscription().endpoint }, REMINDER_MESSAGES.keysMissing],
         [{ ...subscription(), keys: { p256dh: 'x' } }, REMINDER_MESSAGES.keysMissing],
         [

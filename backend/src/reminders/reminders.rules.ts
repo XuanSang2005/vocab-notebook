@@ -114,6 +114,36 @@ function duration(minutes: number): string {
   return hours === 1 ? 'an hour' : `${hours} hours`
 }
 
+/**
+ * The push services of the browsers that support Web Push: Chrome and other Chromium browsers
+ * (Google's FCM), Firefox (Mozilla), Edge on Windows (WNS) and Safari (Apple). A host matches
+ * when it is one of these or ends in "." followed by one of them.
+ */
+const PUSH_SERVICE_HOSTS = [
+  'fcm.googleapis.com',
+  'android.googleapis.com',
+  'push.services.mozilla.com',
+  'notify.windows.com',
+  'push.apple.com',
+]
+
+/**
+ * Whether `url` is the address of a known browser push service. The server sends a request to
+ * the stored address of every subscription, so only these are accepted: any other address would
+ * let a signed-in person make the server call a site of their choosing.
+ */
+export function isPushServiceUrl(url: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return false
+  }
+  if (parsed.protocol !== 'https:' || parsed.port !== '') return false
+  const host = parsed.hostname.toLowerCase()
+  return PUSH_SERVICE_HOSTS.some((known) => host === known || host.endsWith(`.${known}`))
+}
+
 /** Limits of what the reminders API accepts. */
 export const REMINDER_LIMITS = {
   /** Push service addresses are a few hundred characters long. */
@@ -128,6 +158,7 @@ export const REMINDER_LIMITS = {
 export const REMINDER_MESSAGES = {
   notSetUp: 'Reminders are not set up on this server.',
   endpointNotUrl: 'The subscription needs the push service address (endpoint), an https URL.',
+  endpointNotPushService: "The push service address is not one of the browsers' push services.",
   endpointTooLong: `The push service address may be at most ${REMINDER_LIMITS.endpointMax} characters.`,
   keysMissing: 'The subscription needs its keys (keys.p256dh and keys.auth).',
   keyTooLong: 'A subscription key is too long.',

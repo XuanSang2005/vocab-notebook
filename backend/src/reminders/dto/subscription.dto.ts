@@ -1,7 +1,15 @@
 import { Type } from 'class-transformer'
-import { IsDefined, IsNotEmpty, IsObject, IsString, IsUrl, ValidateNested } from 'class-validator'
+import {
+  IsDefined,
+  IsNotEmpty,
+  IsObject,
+  IsString,
+  IsUrl,
+  ValidateBy,
+  ValidateNested,
+} from 'class-validator'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { REMINDER_LIMITS, REMINDER_MESSAGES } from '../reminders.rules'
+import { isPushServiceUrl, REMINDER_LIMITS, REMINDER_MESSAGES } from '../reminders.rules'
 
 /*
  * How to read a field: the rules below it are checked from the bottom one up, and only the
@@ -13,6 +21,17 @@ import { REMINDER_LIMITS, REMINDER_MESSAGES } from '../reminders.rules'
  * stored here, so a plain-http or internal address is refused.
  */
 const PUSH_SERVICE_URL = { protocols: ['https'], require_protocol: true, require_tld: true }
+
+/** Only the browsers' own push services (see `isPushServiceUrl`). */
+function IsPushService() {
+  return ValidateBy({
+    name: 'isPushService',
+    validator: {
+      validate: (value) => typeof value === 'string' && isPushServiceUrl(value),
+      defaultMessage: () => REMINDER_MESSAGES.endpointNotPushService,
+    },
+  })
+}
 
 /** The keys of a browser's push subscription (`subscription.toJSON().keys`). */
 export class SubscriptionKeysDto {
@@ -31,6 +50,7 @@ export class SubscriptionKeysDto {
 
 /** Names one browser's subscription: the body of DELETE /api/reminders/subscription. */
 export class EndpointDto {
+  @IsPushService()
   @IsUrl(PUSH_SERVICE_URL, { message: REMINDER_MESSAGES.endpointNotUrl })
   @MaxCharacters(REMINDER_LIMITS.endpointMax, { message: REMINDER_MESSAGES.endpointTooLong })
   @IsString({ message: REMINDER_MESSAGES.endpointNotUrl })

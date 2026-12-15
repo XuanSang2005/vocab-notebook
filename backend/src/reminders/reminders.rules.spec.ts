@@ -1,5 +1,6 @@
 import {
   estimateMinutes,
+  isPushServiceUrl,
   isQuietTime,
   REMINDER_SETTINGS,
   reminderMessage,
@@ -115,5 +116,32 @@ describe('the reminder text', () => {
   it('speaks of hours for a long pile', () => {
     expect(reminderMessage(180).body).toBe('180 words are waiting — about an hour')
     expect(reminderMessage(400).body).toBe('400 words are waiting — about 2 hours')
+  })
+})
+
+describe('isPushServiceUrl', () => {
+  it("accepts the browsers' push services", () => {
+    for (const url of [
+      'https://fcm.googleapis.com/fcm/send/abc',
+      'https://updates.push.services.mozilla.com/wpush/v2/abc',
+      'https://wns2-par02p.notify.windows.com/w/?token=abc',
+      'https://web.push.apple.com/QGsd-abc',
+    ]) {
+      expect(isPushServiceUrl(url), url).toBe(true)
+    }
+  })
+
+  it('refuses any other address, look-alikes included', () => {
+    for (const url of [
+      'https://evil.example/abc',
+      'https://fcm.googleapis.com.evil.example/abc',
+      'https://evilfcm.googleapis.com/abc',
+      'https://notify.windows.com.evil.example/abc',
+      'http://fcm.googleapis.com/fcm/send/abc',
+      'https://fcm.googleapis.com:8443/fcm/send/abc',
+      'not a url',
+    ]) {
+      expect(isPushServiceUrl(url), url).toBe(false)
+    }
   })
 })
