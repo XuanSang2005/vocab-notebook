@@ -3,6 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { Rating } from 'ts-fsrs'
 import { DataSource } from 'typeorm'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
@@ -14,10 +15,20 @@ import { ConfusionsController } from './confusions.controller'
 import { ConfusionsService } from './confusions.service'
 import { ReviewClock, ReviewScheduler } from './review-scheduler'
 import { ReviewsController } from './reviews.controller'
-import { REVIEW_MESSAGES } from './reviews.rules'
+import { ratingFor, REVIEW_MESSAGES, SLOW_RECOGNITION_MS } from './reviews.rules'
 import { ReviewsService } from './reviews.service'
 
 const MINUTE = 60_000
+
+describe('ratingFor a pair practice answer (pick-between)', () => {
+  it('rates it as recognition: Good, Hard when slow, Again when wrong', () => {
+    expect(ratingFor({ kind: 'pick-between', correct: true, ms: 2000 })).toBe(Rating.Good)
+    expect(ratingFor({ kind: 'pick-between', correct: true, ms: SLOW_RECOGNITION_MS + 1 })).toBe(
+      Rating.Hard,
+    )
+    expect(ratingFor({ kind: 'pick-between', correct: false, ms: 2000 })).toBe(Rating.Again)
+  })
+})
 const DAY = 24 * 60 * MINUTE
 
 /**

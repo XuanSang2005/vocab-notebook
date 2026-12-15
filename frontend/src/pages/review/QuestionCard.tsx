@@ -486,7 +486,14 @@ interface ChoiceProps {
  * One answer to pick. After the question is answered the right one turns green and a wrong
  * pick turns red, each with a mark and a few words, so colour is not the only sign.
  */
-function Choice({ children, isAnswer, picked, answered, onPick, centred = false }: ChoiceProps) {
+export function Choice({
+  children,
+  isAnswer,
+  picked,
+  answered,
+  onPick,
+  centred = false,
+}: ChoiceProps) {
   const wrongPick = picked && !isAnswer
   const look = !answered
     ? 'bg-white ring-1 ring-ink/10 hover:-translate-y-0.5 hover:ring-grape/50'

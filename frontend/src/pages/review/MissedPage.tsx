@@ -7,6 +7,7 @@ import { FailedState } from '../../components/word-list/States.tsx'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
 import { paths } from '../../routes.ts'
 import { timeAgo, type MissedWord, type ReviewStateName } from '../../types/review.ts'
+import { ConfusionsSection } from './ConfusionsSection.tsx'
 
 /** The periods the page offers, in days. The first is the default. */
 const PERIODS = [7, 30] as const
@@ -23,6 +24,8 @@ const STANDING: Record<ReviewStateName, string> = {
  * The words answered wrongly lately, at /app/review/missed: the most missed first, each with
  * how many times, when last and where it stands now, and a way to review them all. The last
  * 7 days, or the last 30 (`?days=30`). From GET /api/reviews/missed.
+ *
+ * Under them, the pairs of words the learner mixes up, when there are any (ConfusionsSection).
  */
 export function MissedPage() {
   usePageTitle('Missed words')
@@ -95,6 +98,8 @@ export function MissedPage() {
       </div>
 
       {content}
+
+      <ConfusionsSection />
     </div>
   )
 }

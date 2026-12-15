@@ -15,13 +15,15 @@ export type ReviewRating = Grade
 /**
  * Questions where the answer is shown and the learner picks it: easier than recalling it, so
  * a right answer is at most Good. `pick-usage` (which of three sentences uses the word well)
- * is written by the AI helper.
+ * is written by the AI helper. `pick-between` (which of two words the learner mixes up fits
+ * one of the helper's sentences) is the practice on a confusable pair.
  */
 export const RECOGNITION_KINDS = [
   'choose-meaning',
   'choose-term',
   'true-false',
   'pick-usage',
+  'pick-between',
 ] as const
 
 /**
