@@ -3,6 +3,7 @@ import { Link, useMatch, useNavigate } from 'react-router'
 import { signOut } from '../api/auth.ts'
 import { useSession } from '../hooks/useSession.ts'
 import { InstallAppItem } from '../pwa/InstallAppItem.tsx'
+import { ReminderItem } from '../pwa/ReminderItem.tsx'
 import { paths } from '../routes.ts'
 import { ExportDialog } from './import-export/ExportDialog.tsx'
 import { ImportDialog } from './import-export/ImportDialog.tsx'
@@ -10,7 +11,7 @@ import { quietButton } from './styles.ts'
 
 /**
  * The right end of the top bar: who is signed in, with a small menu (saving words from the
- * web, installing the app, importing and exporting words, signing out).
+ * web, installing the app, review reminders, importing and exporting words, signing out).
  * Shows a "Sign in" link when nobody is.
  */
 export function ProfileMenu() {
@@ -124,6 +125,7 @@ export function ProfileMenu() {
             Save words from the web
           </Link>
           <InstallAppItem onChosen={() => setOpen(false)} />
+          <ReminderItem />
 
           <button
             type="button"
