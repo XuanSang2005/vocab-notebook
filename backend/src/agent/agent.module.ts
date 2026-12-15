@@ -4,6 +4,8 @@ import { WordsModule } from '../words/words.module'
 import { AgentController } from './agent.controller'
 import { AgentService } from './agent.service'
 import { aiClientProvider } from './ai-client'
+import { StoryController } from './story.controller'
+import { StoryService } from './story.service'
 
 /**
  * Penny, the in-app helper: a chat route and a proof-reading route, both answered by Claude.
@@ -11,7 +13,7 @@ import { aiClientProvider } from './ai-client'
  */
 @Module({
   imports: [TopicsModule, WordsModule],
-  controllers: [AgentController],
-  providers: [AgentService, aiClientProvider],
+  controllers: [AgentController, StoryController],
+  providers: [AgentService, StoryService, aiClientProvider],
 })
 export class AgentModule {}
