@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { topicsApi } from '../../api/topics.ts'
 import { useLoad } from '../../api/useLoad.ts'
@@ -7,8 +7,10 @@ import { primaryButton, quietButton } from '../../components/styles.ts'
 import { usePageTitle } from '../../hooks/usePageTitle.ts'
 import { RETURN_STATE } from '../../hooks/useScrollMemory.ts'
 import { paths } from '../../routes.ts'
+import type { Word } from '../../types/word.ts'
 import { DeleteWord } from './DeleteWord.tsx'
 import { Sheet } from './Sheet.tsx'
+import { WordMemoryAid } from './WordMemoryAid.tsx'
 import { WordSheet } from './WordSheet.tsx'
 import { WordSkeleton } from './WordSkeleton.tsx'
 
@@ -19,7 +21,10 @@ import { WordSkeleton } from './WordSkeleton.tsx'
 export function WordDetailPage() {
   // The route always has an id; the empty string only keeps the types simple.
   const { id = '' } = useParams()
-  const { data: word, error, loading, reload } = useLoad(id, () => wordsApi.get(id))
+  const { data: loaded, error, loading, reload } = useLoad(id, () => wordsApi.get(id))
+  // The word as saved from this page (after adding a memory aid to its notes), else as loaded.
+  const [saved, setSaved] = useState<Word | null>(null)
+  const word = saved?.id === id ? saved : loaded
   usePageTitle(word?.term ?? 'Word')
   // Only to name the word's topic. If this fails the page still works, without the name.
   const { data: topics } = useLoad('topics', () => topicsApi.list())
@@ -62,6 +67,7 @@ export function WordDetailPage() {
     return (
       <>
         <WordSheet word={word} topic={topic} />
+        <WordMemoryAid key={word.id} word={word} onSaved={setSaved} />
         <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
           <Link to={paths.editWord(word.id)} className={quietButton}>
             Edit
