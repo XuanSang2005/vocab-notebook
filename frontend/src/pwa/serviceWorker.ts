@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { followReminderClicks } from './reminderClicks.ts'
 
 /** The parts of `navigator.serviceWorker` the update flow uses. */
 type Container = Pick<ServiceWorkerContainer, 'controller' | 'addEventListener'>
@@ -63,6 +64,8 @@ const updates = createUpdates(
  */
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  // A tapped review reminder asks the open window to show the review page.
+  followReminderClicks(navigator.serviceWorker)
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js')
