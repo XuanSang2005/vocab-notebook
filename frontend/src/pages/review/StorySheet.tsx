@@ -274,7 +274,14 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
       </div>
 
       <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={onAnother} className={`${primaryButton} min-h-11`}>
+        {/* Not while saving: the server would still count these words as due, and the next
+            story would be about them again. */}
+        <button
+          type="button"
+          onClick={onAnother}
+          disabled={saving === 'sending'}
+          className={`${primaryButton} min-h-11`}
+        >
           Another story
         </button>
         <Link to={paths.review} className={`${quietButton} min-h-11`}>

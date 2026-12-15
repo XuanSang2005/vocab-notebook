@@ -154,6 +154,19 @@ describe('StoryReviewPage', () => {
     expect(await screen.findAllByText('Back in 4 days')).toHaveLength(4)
   })
 
+  it('writes another story with the words due next, once the answers are saved', async () => {
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Show the words' }))
+    await screen.findByText('Progress saved.')
+    listDue.mockResolvedValue([LAYOVER, GIDDY, EXTRA, AFFECT].map((one) => at('review', one)))
+    await user.click(screen.getByRole('button', { name: 'Another story' }))
+
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2))
+    expect(write).toHaveBeenLastCalledWith(['l1', 'g1', 'x1', 'a1'])
+  })
+
   it('goes to the next gap on Enter, and checks the answers on Enter in the last one', async () => {
     const user = userEvent.setup()
     renderPage()
