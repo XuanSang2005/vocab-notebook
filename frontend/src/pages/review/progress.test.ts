@@ -56,6 +56,11 @@ describe('recordAnswer', () => {
     expect(answerAbout('w1')).not.toHaveProperty('typo')
     expect(recordAnswer('w1', 'type-term', true, 2_000, AT, false)).not.toHaveProperty('typo')
   })
+
+  it('notes the word picked by mistake only when there was one', () => {
+    expect(recordAnswer('w1', 'choose-term', false, 2_000, AT, false, 'w2').chosenWordId).toBe('w2')
+    expect(answerAbout('w1', false)).not.toHaveProperty('chosenWordId')
+  })
 })
 
 describe('deliver', () => {
@@ -79,6 +84,20 @@ describe('deliver', () => {
         kind: 'listen-type',
         correct: true,
         typo: true,
+        ms: 2_000,
+        answeredAt: AT.toISOString(),
+      },
+    ])
+  })
+
+  it('sends the word picked by mistake with a wrong answer', async () => {
+    await deliver([recordAnswer('w1', 'choose-term', false, 2_000, AT, false, 'w2')])
+    expect(record).toHaveBeenCalledWith([
+      {
+        wordId: 'w1',
+        kind: 'choose-term',
+        correct: false,
+        chosenWordId: 'w2',
         ms: 2_000,
         answeredAt: AT.toISOString(),
       },

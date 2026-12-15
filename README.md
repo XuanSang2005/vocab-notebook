@@ -201,6 +201,26 @@ is imported, with a note). At most 500 words go in one import, all or none.
 - **As CSV** (`<topic>.csv`): a header row with the import's column names, so the file can be
   imported again.
 
+## Words you mix up
+
+When a review answer is wrong and the learner picked another of their own words (pick the
+word, pick the meaning, or "true" for another word's meaning), the answer is sent with that
+word's id (`chosenWordId`) and kept on the review log (`review_logs.chosen_word_id`).
+
+- `GET /api/reviews/confusions?days=30` lists the pairs mixed up at least twice, either way
+  round, in the last 30 days (at most 90), the most mixed up first, at most 10. The rule is in
+  `backend/src/reviews/confusions.rules.ts`.
+- `POST /api/agent/compare-words` (`{ wordIds: [a, b] }`) is Penny's comparison card: what
+  tells the two apart, in Vietnamese, and one English example sentence per word. It is kept in
+  the `word_comparisons` table, one row per user and pair, and written again only when either
+  word's term or meaning changes (`backend/src/agent/compare.*`).
+- The **Missed words** page shows the pairs under the missed words ("Words you mix up"). Each
+  opens the card and a short practice: each example with the word left out, and only the two
+  words to choose from. Its answers are saved like review answers, kind `pick-between`.
+
+Run `npm run migration:run` after pulling this: it adds `review_logs.chosen_word_id` and the
+`word_comparisons` table.
+
 ## Project structure
 
 ```

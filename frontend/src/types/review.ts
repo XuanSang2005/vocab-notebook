@@ -53,6 +53,12 @@ export interface QuizAnswer {
   ms?: number | null
   /** ISO 8601: when the answer was given. */
   answeredAt?: string | null
+  /**
+   * For a wrong answer to a question whose options are the learner's own words: the id of the
+   * word picked instead. The server finds the pairs of words the learner mixes up with it.
+   * Left out otherwise; servers before it reject the field.
+   */
+  chosenWordId?: string
 }
 
 /** One entry of GET /api/reviews/missed: a word answered wrongly in the period. */

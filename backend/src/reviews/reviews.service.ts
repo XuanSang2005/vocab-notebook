@@ -191,6 +191,12 @@ export class ReviewsService {
         throw new NotFoundException(REVIEW_MESSAGES.wordNotFound)
       }
 
+      const picked = await this.ownWordIds(
+        words,
+        userId,
+        answers.flatMap(({ answer }) => (answer.chosenWordId ? [answer.chosenWordId] : [])),
+      )
+
       const cards = new Map<string, ReviewCardFields>()
       for (const card of await this.findCards(cardsTable, wordIds, true)) {
         cards.set(card.wordId, card)
@@ -212,6 +218,7 @@ export class ReviewsService {
             rating,
             kind: answer.kind,
             correct: answer.correct,
+            chosenWordId: mixedUpWith(answer, picked),
             ms: answer.ms ?? null,
             stateBefore: before?.state ?? State.New,
             dueBefore: before?.due ?? null,
@@ -233,8 +240,8 @@ export class ReviewsService {
   }
 
   // ---------------------------------------------------------------------------------------
-  // Database reads. The words are filtered by `userId` here (loadDeck, allWordsExist);
-  // cards and logs are only ever read for word ids that came from them.
+  // Database reads. The words are filtered by `userId` here (loadDeck, allWordsExist,
+  // ownWordIds); cards and logs are only ever read for word ids that came from them.
   // ---------------------------------------------------------------------------------------
 
   /**
@@ -281,6 +288,17 @@ export class ReviewsService {
     return found.every((word) => word !== null)
   }
 
+  /** Those of `wordIds` that are ids of `userId`'s words. */
+  private async ownWordIds(
+    words: Repository<Word>,
+    userId: string,
+    wordIds: string[],
+  ): Promise<Set<string>> {
+    if (wordIds.length === 0) return new Set()
+    const found = await words.find({ where: { userId, id: In([...new Set(wordIds)]) } })
+    return new Set(found.map((word) => word.id))
+  }
+
   /** The wrong answers about these words since `since`. */
   private async findMissesSince(wordIds: string[], since: Date): Promise<ReviewLog[]> {
     if (wordIds.length === 0) return []
@@ -308,6 +326,16 @@ function statusOf(card: ReviewCard | null): ReviewStatus {
   return card
     ? { due: card.due, state: stateName(card.state), reps: card.reps, lapses: card.lapses }
     : { due: null, state: 'new', reps: 0, lapses: 0 }
+}
+
+/**
+ * The word the learner took this one for, worth keeping: only on a wrong answer, never the
+ * word itself, and only one of the learner's own words (`own`). Otherwise null.
+ */
+function mixedUpWith(answer: QuizAnswerDto, own: Set<string>): string | null {
+  const chosen = answer.chosenWordId
+  if (answer.correct || !chosen || chosen === answer.wordId || !own.has(chosen)) return null
+  return chosen
 }
 
 /**

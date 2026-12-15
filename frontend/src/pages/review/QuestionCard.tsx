@@ -7,6 +7,7 @@ import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { BooCrowd } from './BooCrowd.tsx'
 import { firstLetters, promptStyle, rightText, TASKS, wrongText } from './card.ts'
+import { chosenWordId } from './chosen.ts'
 import { grade, type Question, type Response } from './quiz.ts'
 import { spellingDiff, type Segment, type TypedGrade } from './spelling.ts'
 
@@ -37,6 +38,8 @@ export interface Outcome {
   ms: number
   /** When the answer was given (not when the user went on). */
   answeredAt: Date
+  /** For a wrong pick among the learner's own words: the word picked (see chosen.ts). */
+  chosenWordId?: string
 }
 
 /**
@@ -76,6 +79,7 @@ export function QuestionCard({
       : null
   // A wrong answer is booed. Giving up ("I don't know", an empty answer) is not.
   const booed = answered && !correct && given !== ''
+  const chosen = answered && !correct ? chosenWordId(question, given) : null
 
   function give(response: Response) {
     if (answered) return
@@ -255,6 +259,7 @@ export function QuestionCard({
                     typo: slip,
                     ms: answeredAt - shownAt,
                     answeredAt: new Date(answeredAt),
+                    ...(chosen && { chosenWordId: chosen }),
                   })
                 }
                 className={`${primaryButton} mt-6 min-h-11`}
@@ -481,7 +486,14 @@ interface ChoiceProps {
  * One answer to pick. After the question is answered the right one turns green and a wrong
  * pick turns red, each with a mark and a few words, so colour is not the only sign.
  */
-function Choice({ children, isAnswer, picked, answered, onPick, centred = false }: ChoiceProps) {
+export function Choice({
+  children,
+  isAnswer,
+  picked,
+  answered,
+  onPick,
+  centred = false,
+}: ChoiceProps) {
   const wrongPick = picked && !isAnswer
   const look = !answered
     ? 'bg-white ring-1 ring-ink/10 hover:-translate-y-0.5 hover:ring-grape/50'
