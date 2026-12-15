@@ -29,7 +29,8 @@ export const RECOGNITION_KINDS = [
 /**
  * Questions where the learner produces the answer (types it, puts it together): a right answer
  * is real recall, and a quick one is Easy. `context-blank` (the word left out of a sentence
- * the learner has never seen) is written by the AI helper.
+ * the learner has never seen) is written by the AI helper, and so is `story-blank` (one gap of
+ * a short story; its time is only the time spent in that gap, so the usual 5 s applies).
  */
 export const RECALL_KINDS = [
   'type-term',
@@ -37,6 +38,7 @@ export const RECALL_KINDS = [
   'unscramble',
   'listen-type',
   'context-blank',
+  'story-blank',
 ] as const
 
 /**

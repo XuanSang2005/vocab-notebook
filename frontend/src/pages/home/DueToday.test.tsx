@@ -8,6 +8,8 @@ import type { ReviewSummary } from '../../types/review.ts'
 import { DueToday } from './DueToday.tsx'
 
 vi.mock('../../api/reviews.ts', () => ({ reviewsApi: { summary: vi.fn() } }))
+// Penny is connected, so the story review can be offered (she writes the story).
+vi.mock('../../api/agent.ts', () => ({ AGENT_CONNECTED: true }))
 const getSummary = vi.mocked(reviewsApi.summary)
 
 const HOUR = 60 * 60_000
@@ -53,6 +55,24 @@ describe('DueToday', () => {
     expect(screen.getByText('8 new')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Review now' })).toHaveAttribute('href', '/app/review')
     expect(panel()).not.toHaveAttribute('aria-busy')
+  })
+
+  it('offers a review with a story when at least four words can be reviewed', async () => {
+    getSummary.mockResolvedValue(summary({ dueNow: 2, dueToday: 2, newCount: 2 }))
+    renderPanel()
+
+    expect(await screen.findByRole('link', { name: 'Review with a story' })).toHaveAttribute(
+      'href',
+      '/app/review/story',
+    )
+  })
+
+  it('does not offer a story with fewer than four words to review', async () => {
+    getSummary.mockResolvedValue(summary({ dueNow: 2, dueToday: 2, newCount: 1 }))
+    renderPanel()
+
+    expect(await screen.findByRole('link', { name: 'Review now' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Review with a story' })).not.toBeInTheDocument()
   })
 
   it('offers the new words when none is due', async () => {

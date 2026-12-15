@@ -221,6 +221,24 @@ word's id (`chosenWordId`) and kept on the review log (`review_logs.chosen_word_
 Run `npm run migration:run` after pulling this: it adds `review_logs.chosen_word_id` and the
 `word_comparisons` table.
 
+## Review with a story
+
+When at least four words are due, the review page (before the first answer) and the home
+page's "Due today" panel offer **Review with a story** (`/app/review/story`). Penny writes a
+passage of about 80 words that uses 4 to 6 of the due words once each
+(`POST /api/agent/story`, needs the AI key); the learner types each missing word, with its
+first letters as a hint. Each gap is saved as one `story-blank` answer, marked like Penny's
+other gap question: a spelling slip, or the word in another form ("affect" where the story
+says "affected"), counts as right but at most Hard. Afterwards the passage shows the words in
+place (tap one for its meaning), and one or two comprehension questions follow; those are not
+saved.
+
+The server checks every passage before sending it (`backend/src/agent/story.rules.ts`): each
+word used exactly once, in a form of the word, not written anywhere else in the passage, and a
+length of 50 to 130 words. A passage that fails is asked for once more; after that the page
+says Penny could not write one and offers the usual review, as it does when Penny is
+unavailable.
+
 ## Project structure
 
 ```
@@ -319,7 +337,8 @@ vocab-notebook/
 │       │                     and GET /api/library/:id (one shared topic with its words)
 │       ├── agent/            Penny, the helper: POST /api/agent/chat, /api/agent/check-word
 │       │                     and /api/agent/fill-word (suggests a word's Vietnamese meaning,
-│       │                     example, IPA and part of speech), answered by Claude (needs
+│       │                     example, IPA and part of speech), and /api/agent/story (a short
+│       │                     story with the due words, story.*.ts), answered by Claude (needs
 │       │                     ANTHROPIC_API_KEY in backend/.env). POST /api/agent/memory-aid
 │       │                     suggests a memory trick, the word's real parts (left empty
 │       │                     rather than made up) and collocations (memory-aid.*.ts)

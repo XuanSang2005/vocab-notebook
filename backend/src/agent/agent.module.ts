@@ -8,6 +8,8 @@ import { aiClientProvider } from './ai-client'
 import { CompareController } from './compare.controller'
 import { CompareService } from './compare.service'
 import { WordComparison } from './word-comparison.entity'
+import { StoryController } from './story.controller'
+import { StoryService } from './story.service'
 
 /**
  * Penny, the in-app helper: a chat route and a proof-reading route, both answered by Claude.
@@ -16,7 +18,7 @@ import { WordComparison } from './word-comparison.entity'
 @Module({
   // word_comparisons: Penny's kept comparison cards (compare.service.ts).
   imports: [TopicsModule, WordsModule, TypeOrmModule.forFeature([WordComparison])],
-  controllers: [AgentController, CompareController],
-  providers: [AgentService, CompareService, aiClientProvider],
+  controllers: [AgentController, CompareController, StoryController],
+  providers: [AgentService, CompareService, StoryService, aiClientProvider],
 })
 export class AgentModule {}

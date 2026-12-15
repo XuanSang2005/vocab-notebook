@@ -63,7 +63,7 @@ import {
  * The model behind Penny: Claude Haiku, the fast and inexpensive one, which suits short
  * chat answers and proof-reading. Change this one line to use a different model.
  */
-const MODEL = 'claude-haiku-5-5'
+export const MODEL = 'claude-haiku-5-5'
 
 /** What Penny says when the AI declines to answer a message. */
 const DECLINED = 'I cannot help with that one. Ask me about a word instead.'
