@@ -14,6 +14,8 @@ export const paths = {
   review: '/app/review',
   /** A test on one topic's words. `id` is a topic's id, or `unsorted`. */
   reviewTopic: (id: string) => `/app/review?topic=${encodeURIComponent(id)}`,
+  /** A review of a few due words through a short story Penny writes (pages/review/story.ts). */
+  reviewStory: '/app/review/story',
   /** The words answered wrongly lately, to look over and review again. */
   missed: '/app/review/missed',
   /**
