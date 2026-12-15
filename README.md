@@ -246,12 +246,17 @@ vocab-notebook/
 │       │   │                 and the edit page (written onto a notebook sheet). Warns
 │       │   │                 about a word you already have; "Fill with Penny" suggests
 │       │   │                 the meaning, an example, IPA and part of speech
+│       │   ├── memory-aid/   "Suggest a memory aid" (under the notes in the word form, and
+│       │   │                 on a word's page): Penny's memory trick, word parts and
+│       │   │                 collocations; the ticked ones are added to the notes as lines
+│       │   │                 ("Memory: …", "Parts: …", "Collocations: …")
 │       │   ├── word-list/    Words, one per row, with search, tag chips and sort
 │       │   └── agent/        Penny, the helper in the bottom-left corner: mascot and chat
 │       │                     window (answers come from api/agent.ts)
 │       ├── api/              http.ts (fetch + errors), words.ts, topics.ts, library.ts,
 │       │                     reviews.ts (spaced repetition: due words, counts, answers),
-│       │                     agent.ts (chat with the helper, her spelling check and "Fill with Penny"), useLoad.ts
+│       │                     agent.ts (chat with the helper, her spelling check and "Fill with Penny"),
+│       │                     memoryAid.ts ("Suggest a memory aid"), useLoad.ts
 │       │                     (loading hook), auth.ts (signing in and up, and who is
 │       │                     signed in; a 401 from the API signs the browser out)
 │       ├── pwa/              The installable app, page side: registering the service worker
@@ -295,7 +300,9 @@ vocab-notebook/
 │       ├── agent/            Penny, the helper: POST /api/agent/chat, /api/agent/check-word
 │       │                     and /api/agent/fill-word (suggests a word's Vietnamese meaning,
 │       │                     example, IPA and part of speech), answered by Claude (needs
-│       │                     ANTHROPIC_API_KEY in backend/.env)
+│       │                     ANTHROPIC_API_KEY in backend/.env). POST /api/agent/memory-aid
+│       │                     suggests a memory trick, the word's real parts (left empty
+│       │                     rather than made up) and collocations (memory-aid.*.ts)
 │       ├── reviews/          Spaced repetition (FSRS, ts-fsrs): GET /api/reviews/due,
 │       │                     GET /api/reviews/summary, POST /api/reviews (quiz answers; the
 │       │                     grade comes from right/wrong, question kind and time); the

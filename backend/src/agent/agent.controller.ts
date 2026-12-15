@@ -6,6 +6,7 @@ import { ChatDto } from './dto/chat.dto'
 import { CheckWordDto } from './dto/check-word.dto'
 import { FillWordDto } from './dto/fill-word.dto'
 import { GradeSentenceDto } from './dto/grade-sentence.dto'
+import { MemoryAidDto } from './dto/memory-aid.dto'
 import { PracticeQuestionsDto } from './dto/practice-questions.dto'
 
 /** The routes behind Penny, the in-app helper. */
@@ -38,6 +39,16 @@ export class AgentController {
   @HttpCode(200)
   fillWord(@Body() body: FillWordDto) {
     return this.agent.fillWord(body)
+  }
+
+  /**
+   * POST /api/agent/memory-aid: a term (and what the learner knows about it) in; a memory
+   * trick, the word's parts and common collocations out, for the learner to add to the notes.
+   */
+  @Post('memory-aid')
+  @HttpCode(200)
+  memoryAid(@Body() body: MemoryAidDto) {
+    return this.agent.memoryAid(body)
   }
 
   /**
