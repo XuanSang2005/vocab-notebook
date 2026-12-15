@@ -46,6 +46,7 @@ Run these from the repo root.
 | `npm run check`         | Typecheck + lint + format check + tests (CI runs this)                      |
 | `npm run migration:run` | Apply pending database migrations                                           |
 | `npm run set-key`       | Ask for the AI key (hidden) and save it in `backend/.env`                   |
+| `npm run vapid-keys`    | Make the key pair for review reminders and save it in `backend/.env`        |
 | `npm run make-icons`    | Draw the app icons from `frontend/public/favicon.svg` (needs Google Chrome) |
 
 To add a package, name the side it belongs to: `npm install <package> -w frontend` or
@@ -136,6 +137,59 @@ and _Cache storage_ shows `vocab-notebook-<version>`. Tick _Offline_ under _Serv
 in the _Network_ tab) and reload: the app still opens and shows the offline strip. To see the
 update toast, change something, build again and reload the page once. To start over, use
 _Storage_ → _Clear site data_. The share target only works from an installed app on Android.
+
+### Review reminders (push notifications)
+
+FSRS only works if the learner comes back when words are due, so the app can send a push
+notification then: "8 words are waiting — about 3 minutes" (about 20 seconds a word). Tapping it
+brings the app forward on the review page (`/app/review`), or opens it there.
+
+- **Turning them on:** "Review reminders" in the profile menu, a switch per browser. Turning it
+  on asks the browser for permission, subscribes through the service worker's PushManager with
+  the server's public key and sends the subscription to the server; turning it off removes it
+  from both. The line under the switch says when it cannot work: a browser without push
+  (Safari on iPhone only has it in an app added to the Home Screen), notifications blocked for
+  the site, no keys on the server, or `npm run dev` (no service worker there, see above).
+  Code: `frontend/src/pwa/reminders.ts` and `ReminderItem.tsx`; the worker shows the
+  notification (`frontend/src/sw/sw.ts`, rules in `notifications.ts`).
+- **Sending them:** `backend/src/reminders/`. Every 15 minutes the backend looks at everyone
+  with reminders on and counts their words that are due now. The rules (`reminders.rules.ts`)
+  keep it from nagging: nothing between 22:00 and 08:00 in the server's time zone, nothing to
+  someone who answered a review question in the last hour, at least 5 hours between two
+  reminders, and after one, the next only once they have reviewed since or more words have
+  come due (an ignored reminder is not repeated about the same words). A subscription the push
+  service calls gone (404 or 410) is deleted.
+- **API:** `GET /api/reminders/key` (the public key, or null when not set up),
+  `PUT /api/reminders/subscription` and `DELETE /api/reminders/subscription`, for the signed-in
+  person only. The subscriptions are in the `push_subscriptions` table.
+
+To set them up, run the new migration and make the VAPID key pair (it signs the messages, so
+push services know they come from this server):
+
+```sh
+npm run migration:run
+npm run vapid-keys -- mailto:you@example.com    # writes VAPID_* into backend/.env
+```
+
+Then restart the backend. The subject is an address where push services can reach whoever runs
+the app. Keep the keys: browsers subscribe with the public key, so new keys stop everyone's
+reminders until they turn them on again (the script keeps existing keys unless given
+`--force`). Without the keys the switch says "Not set up on this server yet" and nothing is
+sent. The reminders are sent by the backend process itself: run one copy of it.
+
+To try it locally, use the production build, since the service worker only exists there:
+
+```sh
+npm run build -w frontend
+npm run preview -w frontend          # http://localhost:4173, /api goes to the backend on :3000
+```
+
+Open http://localhost:4173/app, sign in and turn on "Review reminders" in the profile menu. To
+see a notification without waiting for words to come due, use DevTools → **Application** →
+_Service workers_ → **Push** with a message such as
+`{"title":"Time to review","body":"3 words are waiting — about a minute","url":"/app/review"}`.
+For a real one, have a word due now and no review in the last hour; the backend sends it within
+15 minutes (between 08:00 and 22:00).
 
 ### Database migrations
 
@@ -255,9 +309,11 @@ vocab-notebook/
 │       │                     (loading hook), auth.ts (signing in and up, and who is
 │       │                     signed in; a 401 from the API signs the browser out)
 │       ├── pwa/              The installable app, page side: registering the service worker
-│       │                     and the "new version" toast, the offline strip, "Install app"
-│       ├── sw/               The service worker (sw.ts) and its rules (routing.ts); checked
-│       │                     on its own (tsconfig.sw.json), since it runs in a worker
+│       │                     and the "new version" toast, the offline strip, "Install app",
+│       │                     "Review reminders"
+│       ├── sw/               The service worker (sw.ts) and its rules (routing.ts, and
+│       │                     notifications.ts for reminders); checked on its own
+│       │                     (tsconfig.sw.json), since it runs in a worker
 │       ├── hooks/            usePageTitle.ts, useSession.ts (who is signed in),
 │       │                     useSpeech.ts (pronunciation, Web Speech API),
 │       │                     useEyesFollowPointer.ts (mascot eyes)
@@ -268,7 +324,8 @@ vocab-notebook/
 │       └── test/
 │           └── setup.ts      Test setup shared by all frontend tests
 ├── backend/                  Everything that runs on the server
-│   ├── .env.example          Template for .env (database URL, port, AI key, sign-in keys)
+│   ├── .env.example          Template for .env (database URL, port, AI key, sign-in and
+│   │                         reminder keys)
 │   ├── nest-cli.json
 │   └── src/
 │       ├── main.ts           Entry point: starts the server, sets the /api prefix
@@ -296,6 +353,9 @@ vocab-notebook/
 │       │                     and /api/agent/fill-word (suggests a word's Vietnamese meaning,
 │       │                     example, IPA and part of speech), answered by Claude (needs
 │       │                     ANTHROPIC_API_KEY in backend/.env)
+│       ├── reminders/        Review reminders (Web Push): GET /api/reminders/key, PUT and
+│       │                     DELETE /api/reminders/subscription, the `push_subscriptions`
+│       │                     table, and the job that sends them when words are due
 │       ├── reviews/          Spaced repetition (FSRS, ts-fsrs): GET /api/reviews/due,
 │       │                     GET /api/reviews/summary, POST /api/reviews (quiz answers; the
 │       │                     grade comes from right/wrong, question kind and time); the
