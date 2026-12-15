@@ -113,3 +113,22 @@ function duration(minutes: number): string {
   const hours = Math.round(minutes / 60)
   return hours === 1 ? 'an hour' : `${hours} hours`
 }
+
+/** Limits of what the reminders API accepts. */
+export const REMINDER_LIMITS = {
+  /** Push service addresses are a few hundred characters long. */
+  endpointMax: 1000,
+  /** An uncompressed P-256 public key is 87 characters in base64url. */
+  p256dhMax: 200,
+  /** A 16-byte secret is 22 characters in base64url. */
+  authMax: 100,
+} as const
+
+/** The messages of the reminders API. */
+export const REMINDER_MESSAGES = {
+  notSetUp: 'Reminders are not set up on this server.',
+  endpointNotUrl: 'The subscription needs the push service address (endpoint), an https URL.',
+  endpointTooLong: `The push service address may be at most ${REMINDER_LIMITS.endpointMax} characters.`,
+  keysMissing: 'The subscription needs its keys (keys.p256dh and keys.auth).',
+  keyTooLong: 'A subscription key is too long.',
+}
