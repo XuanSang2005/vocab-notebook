@@ -20,7 +20,7 @@ export type SendOutcome = 'sent' | 'gone' | 'failed'
 /**
  * Sends Web Push messages with the `web-push` package, signed with the server's VAPID keys
  * from backend/.env: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT (a mailto: or https:
- * address the push services can reach the sender at). `npm run make-vapid-keys` writes them.
+ * address the push services can reach the sender at). `npm run vapid-keys` writes them.
  *
  * Without all three, reminders are simply not set up: `publicKey` is null, the browser is
  * told so, and nothing is sent. The specs mock `web-push`, so they never reach a push service.
