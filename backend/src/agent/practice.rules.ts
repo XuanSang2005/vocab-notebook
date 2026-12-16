@@ -1,4 +1,6 @@
 import { countCharacters } from '../validation/max-characters.decorator'
+import { fitsTerm } from './story.rules'
+import { patternParts } from './term-pattern'
 
 /**
  * The review questions the AI helper writes and grades, and how its answers are read.
@@ -135,6 +137,8 @@ export interface AskedItem {
   kind: WrittenKind
   /** The learner's own example, which a context-blank sentence must not repeat. */
   example: string | null
+  /** The word as noted: a pattern's gap may hold only its fixed words (see `fitsTerm`). */
+  term: string
 }
 
 /**
@@ -185,6 +189,9 @@ function readOne(
       const answer = text(raw.answer, sentenceMax)
       // A sentence the learner already knows by heart tests nothing.
       if (item.example !== null && normalise(sentence) === normalise(item.example)) return null
+      // A pattern word's gap holds only its fixed words, never what the sentence put in its
+      // slots. Other words are not checked here: an irregular form ("went") is a fair gap.
+      if (patternParts(item.term) !== null && !fitsTerm(answer, item.term)) return null
       const parts = cutAt(sentence, answer)
       return parts ? { wordId: item.wordId, kind: 'context-blank', parts, answer } : null
     }

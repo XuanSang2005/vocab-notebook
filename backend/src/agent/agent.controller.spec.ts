@@ -702,6 +702,50 @@ describe('the agent routes', () => {
       expect(response.body.questions).toEqual([])
     })
 
+    it('blanks only the fixed part of a pattern word, never the words put in its slots', async () => {
+      const word = await addWord({
+        term: 'care more about A than B',
+        meaning: 'think A is more important than B',
+      })
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              item({
+                index: 0,
+                sentence:
+                  'Honestly, my grandmother cares more about her garden than about the news.',
+                answer: 'cares more about her garden than about the news',
+              }),
+              item({
+                index: 1,
+                sentence: 'My brother cares more about football than his exams.',
+                answer: 'cares more about',
+              }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({
+        items: [
+          { wordId: word.id, kind: 'context-blank' },
+          { wordId: word.id, kind: 'context-blank' },
+        ],
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([
+        {
+          wordId: word.id,
+          kind: 'context-blank',
+          parts: ['My brother ', ' football than his exams.'],
+          answer: 'cares more about',
+        },
+      ])
+      expect(create.mock.calls[0][0].system).toContain('longest fixed part')
+    })
+
     it('never asks about another user’s word', async () => {
       const theirs = await app.get(WordsService).create('00000000-0000-4000-8000-000000000000', {
         term: 'secret',

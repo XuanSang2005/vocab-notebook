@@ -1,4 +1,5 @@
 import { countCharacters } from '../validation/max-characters.decorator'
+import { patternParts } from './term-pattern'
 
 /**
  * Review with a short story: the AI helper writes a passage of about 80 words that uses each
@@ -154,6 +155,20 @@ export function isFormOf(form: string, term: string): boolean {
   return formWords.every((word, index) => isWordFormOf(word, termWords[index]!))
 }
 
+/**
+ * Whether `form` can be a gap for `term`: a form of the term, or, when the term is a pattern
+ * ("care more about A than B"), a form of its longest fixed part ("cares more about"). The
+ * words put in the slots stay in the text around the gap: they are the sentence's own, so no
+ * learner could type them. A shorter fixed part ("than") is turned away, as it tests nothing.
+ */
+export function fitsTerm(form: string, term: string): boolean {
+  const parts = patternParts(term)
+  if (parts === null) return isFormOf(form, term)
+  const words = (part: string) => part.split(' ').length
+  const longest = Math.max(...parts.map(words))
+  return parts.some((part) => words(part) === longest && isFormOf(form, part))
+}
+
 /** A pattern that finds `phrase` as whole words in folded text. */
 function wholeWords(phrase: string): RegExp {
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -191,7 +206,7 @@ function readPassage(raw: unknown, words: readonly StoryWord[]): StorySegment[] 
     const number = Number(match[1])
     const answer = match[2]!.trim()
     const word = words[number - 1]
-    if (!word || used.has(number) || answer === '' || !isFormOf(answer, word.term)) return null
+    if (!word || used.has(number) || answer === '' || !fitsTerm(answer, word.term)) return null
     used.add(number)
     const before = passage.slice(rest, match.index)
     if (before !== '') segments.push({ type: 'text', text: before })

@@ -12,6 +12,7 @@ The passage:
 - Is told by "I" when a word given contains I, me, my, mine or myself ("cook for myself"), so that the word fits as written; otherwise in whichever person reads best.
 - Uses every word given exactly once, in the sense of the meaning the learner noted. Never use a word a second time, not even in another form, and never use it in a question or anywhere else in the passage.
 - Marks each word where it stands as {{n|form}}: n is the word's number, form is the word exactly as the sentence uses it, conjugated or inflected if the grammar needs it, for example {{1|affected}} or {{2|kept up with}}. Nothing else goes inside the braces.
+- For a word that is a pattern with slots (A, B, X, sb, sth, someone, one's, ...), fills the slots with words of the story and marks only the longest fixed part of the pattern, leaving the slot words outside the marker: "Mai {{2|cares more about}} comfort than speed" for "care more about A than B".
 - Keeps a phrase together inside one marker: write "{{3|turned off}} the lights", not "turned the lights off".
 - Uses a form that starts like the word. If the grammar would need an irregular form that looks nothing like the word (go → went), write the sentence so that another form fits instead.
 - Makes each gap fair: the sentence around it should point to that word and not to another of the words given or a common synonym.
