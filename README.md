@@ -293,6 +293,44 @@ length of 50 to 130 words. A passage that fails is asked for once more; after th
 says Penny could not write one and offers the usual review, as it does when Penny is
 unavailable.
 
+## Penny's questions in the usual review
+
+A word met before is asked with Penny's kinds (`frontend/src/pages/review/plan.ts`), which take
+turns in an order shuffled once per review, each kind's turns spread evenly:
+
+| Level                               | Kinds (weight)                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| learning (still on its first steps) | context-blank 1, pick-usage 1, translate 1                                      |
+| review (learned)                    | translate 2, write-sentence 1, answer-question 1, context-blank 1, pick-usage 1 |
+
+So a learned word is translated from Vietnamese a third of the time: most words are phrases,
+and Penny writes the Vietnamese sentence so that the exact phrase is the natural way to say it.
+Any natural translation that uses the phrase correctly is right, even when its other words
+differ from Penny's. In **answer-question**, Penny asks a short question about the learner's
+life ("What do you do when you want to rest well before an important day?") without the word
+in it, and the learner answers in a sentence or two with it. Translate and answer-question are
+written ahead (`POST /api/agent/practice-questions`) and graded by Penny
+(`POST /api/agent/grade-sentence`); when she cannot write one, the word is asked the app's own
+way, and when she cannot grade, the learner can try again or judge it themselves. A graded
+answer is Good when right (whatever the speed), Hard with a small slip, Again when wrong.
+
+## Talk with Penny
+
+Beside the story, the review page (before the first answer) and the home page's "Due today"
+panel offer **Talk with Penny** (`/app/review/talk`) when at least four words are due. The page
+takes 4 to 8 due words, of one topic when one has at least four due (words met before first,
+as for a story), and Penny asks two to four short questions (`POST /api/agent/talk`), each to
+be answered with two or three of them, shown as "Use: …". She grades each answer word by word
+(`POST /api/agent/talk/grade`): used well, a small slip, or wrong or left out, with a note in
+Vietnamese, a note on the whole answer and a better version. Each word is saved as one
+`talk-answer` answer, rated like the other written answers.
+
+The server checks Penny's questions before sending them (`backend/src/agent/talk.rules.ts`):
+every word in exactly one question, two or three words to a question, only words asked about,
+no word written out in a question, and bounded lengths. A set that fails is asked for once
+more; then the page says Penny could not think of questions and offers the usual review, as it
+does when Penny is unavailable. A grade must judge every word of its question exactly once.
+
 ## Project structure
 
 ```
@@ -395,8 +433,10 @@ vocab-notebook/
 │       ├── agent/            Penny, the helper: POST /api/agent/chat, /api/agent/check-word
 │       │                     and /api/agent/fill-word (suggests a word's Vietnamese meaning,
 │       │                     example, IPA and part of speech), and /api/agent/story (a short
-│       │                     story with the due words, story.*.ts), answered by Claude (needs
-│       │                     ANTHROPIC_API_KEY in backend/.env). POST /api/agent/memory-aid
+│       │                     story with the due words, story.*.ts), /api/agent/talk and
+│       │                     /api/agent/talk/grade ("Talk with Penny", talk.*.ts),
+│       │                     answered by Claude (needs ANTHROPIC_API_KEY in backend/.env).
+│       │                     POST /api/agent/memory-aid
 │       │                     suggests a memory trick, the word's real parts (left empty
 │       │                     rather than made up) and collocations (memory-aid.*.ts)
 │       ├── reminders/        Review reminders (Web Push): GET /api/reminders/key, PUT and
