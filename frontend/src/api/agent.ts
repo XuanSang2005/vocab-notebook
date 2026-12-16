@@ -82,6 +82,11 @@ export interface WordFill {
   partOfSpeech: PartOfSpeech
   /** Other common meanings, short Vietnamese glosses. Left out when there are none. */
   alternatives?: string[]
+  /**
+   * For a phrase, its key words (see types/focus.ts), as the term writes them. Left out for a
+   * single word, and when Penny had none that fit.
+   */
+  focus?: string
 }
 
 /**

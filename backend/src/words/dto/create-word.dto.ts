@@ -13,6 +13,7 @@ import {
 } from 'class-validator'
 import { trimText, trimTextOrNull, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
+import { FocusInTerm } from '../word-focus'
 import {
   normalisePartOfSpeech,
   normaliseTags,
@@ -71,6 +72,17 @@ export class WordFieldsDto {
   @IsString({ message: WORD_MESSAGES.notesNotText })
   @IsOptional()
   notes?: string | null
+
+  /**
+   * The key words of the term (see word-focus.ts): one to three of its words, side by side.
+   * Left out, null or empty: none. Stored as the term writes them (see WordsService).
+   */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @FocusInTerm({ message: WORD_MESSAGES.focusNotInTerm })
+  @MaxCharacters(WORD_LIMITS.focusMax, { message: WORD_MESSAGES.focusTooLong })
+  @IsString({ message: WORD_MESSAGES.focusNotText })
+  @IsOptional()
+  focus?: string | null
 
   /**
    * May be left out, which means "no tags". The tags are cleaned up and de-duplicated first,

@@ -1,4 +1,4 @@
-import { fitsTerm, isFormOf, readStory, STORY_LIMITS, type StoryWord } from './story.rules'
+import { fitsGap, fitsTerm, isFormOf, readStory, STORY_LIMITS, type StoryWord } from './story.rules'
 
 const AFFECT: StoryWord = { id: 'w-affect', term: 'affect' }
 const KEEP_UP: StoryWord = { id: 'w-keep', term: 'keep up with' }
@@ -198,5 +198,47 @@ describe('readStory with a pattern word', () => {
       'that day. Mai {{5|cares more about comfort than speed}}, so',
     )
     expect(readStory(json({ passage }), [...WORDS, CARE], noShuffle)).toBeNull()
+  })
+})
+
+describe('readStory with key words', () => {
+  const MEET: StoryWord = { id: 'w-meet', term: 'meet hygiene standards', focus: 'meet' }
+  const withMeet = (marked: string) =>
+    PASSAGE.replace('that day, so', `that day. The café had ${marked} hygiene standards, so`)
+
+  it('takes the key words alone as the gap, the rest of the phrase left in the text', () => {
+    const story = readStory(json({ passage: withMeet('{{5|met}}') }), [...WORDS, MEET], noShuffle)
+
+    expect(story).not.toBeNull()
+    expect(story!.segments).toContainEqual({ type: 'blank', wordId: 'w-meet', answer: 'met' })
+  })
+
+  it('turns away a gap that holds the whole phrase, or another word', () => {
+    const whole = PASSAGE.replace(
+      'that day, so',
+      'that day. The café {{5|met hygiene standards}}, so',
+    )
+    expect(readStory(json({ passage: whole }), [...WORDS, MEET], noShuffle)).toBeNull()
+    expect(
+      readStory(json({ passage: withMeet('{{5|reached}}') }), [...WORDS, MEET], noShuffle),
+    ).toBeNull()
+  })
+
+  it('turns away a passage that writes the key words out elsewhere', () => {
+    const passage = withMeet('{{5|met}}').replace('Mai had', 'Mai, about to meet a friend, had')
+    expect(readStory(json({ passage }), [...WORDS, MEET], noShuffle)).toBeNull()
+  })
+})
+
+describe('fitsGap', () => {
+  it('asks for a form of the key words when the word has some, else as fitsTerm does', () => {
+    expect(fitsGap('met', { id: 'a', term: 'meet hygiene standards', focus: 'meet' })).toBe(true)
+    expect(
+      fitsGap('met hygiene standards', { id: 'a', term: 'meet hygiene standards', focus: 'meet' }),
+    ).toBe(false)
+    expect(fitsGap('met hygiene standards', { id: 'a', term: 'meet hygiene standards' })).toBe(true)
+    expect(
+      fitsGap('credit for', { id: 'b', term: 'give someone credit for', focus: 'credit for' }),
+    ).toBe(true)
   })
 })

@@ -1,5 +1,5 @@
 import { countCharacters } from '../validation/max-characters.decorator'
-import { fitsTerm } from './story.rules'
+import { fitsTerm, isFormOf } from './story.rules'
 import { patternParts } from './term-pattern'
 
 /**
@@ -109,13 +109,15 @@ function normalise(value: string): string {
 }
 
 /**
- * `sentence` cut at every place `answer` stands, ignoring case. Null when the answer is not
- * in the sentence, or the sentence is nothing but the answer.
+ * `sentence` cut at every place `answer` stands as whole words, ignoring case: "meet" is cut
+ * out of "to meet the", never out of "meeting". Null when the answer is not in the sentence,
+ * or the sentence is nothing but the answer.
  */
 export function cutAt(sentence: string, answer: string): string[] | null {
   const needle = answer.normalize('NFC').trim()
   if (needle === '') return null
-  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
   const parts = sentence.normalize('NFC').split(pattern)
   if (parts.length < 2 || !/\p{L}/u.test(parts.join(''))) return null
   return parts
@@ -139,6 +141,11 @@ export interface AskedItem {
   example: string | null
   /** The word as noted: a pattern's gap may hold only its fixed words (see `fitsTerm`). */
   term: string
+  /**
+   * The word's key words (see words/word-focus.ts): when it has some, the gap holds only them,
+   * in the form the sentence needs, and the rest of the phrase stays in the sentence.
+   */
+  focus?: string | null
 }
 
 /**
@@ -189,9 +196,12 @@ function readOne(
       const answer = text(raw.answer, sentenceMax)
       // A sentence the learner already knows by heart tests nothing.
       if (item.example !== null && normalise(sentence) === normalise(item.example)) return null
+      // With key words, the gap holds only them ("met" for "meet" in "meet hygiene standards").
       // A pattern word's gap holds only its fixed words, never what the sentence put in its
       // slots. Other words are not checked here: an irregular form ("went") is a fair gap.
-      if (patternParts(item.term) !== null && !fitsTerm(answer, item.term)) return null
+      if (item.focus) {
+        if (!isFormOf(answer, item.focus)) return null
+      } else if (patternParts(item.term) !== null && !fitsTerm(answer, item.term)) return null
       const parts = cutAt(sentence, answer)
       return parts ? { wordId: item.wordId, kind: 'context-blank', parts, answer } : null
     }

@@ -233,7 +233,8 @@ shapes are understood:
   may contain the separator, since everything after the first one is the definition).
 - **CSV with a header row:** columns named `term` (or `word`, `front`), `meaning` (or
   `definition`, `back`), `example`, `ipa` (or `pronunciation`), `partOfSpeech` (or `pos`),
-  `tags` and `notes`, in any order and case. Fields follow RFC 4180: quote a field to put the
+  `tags`, `notes` and `focus` (or `key words`), in any order and case. Key words that are not
+  words of the term are left out, with a warning. Fields follow RFC 4180: quote a field to put the
   separator, line breaks or doubled quotes (`""`) in it. Tags are split at commas or semicolons
   when the cell has any, otherwise at spaces. Other columns are left out.
 
@@ -292,6 +293,44 @@ word used exactly once, in a form of the word, not written anywhere else in the 
 length of 50 to 130 words. A passage that fails is asked for once more; after that the page
 says Penny could not write one and offers the usual review, as it does when Penny is
 unavailable.
+
+## Key words of a phrase
+
+Most notebook entries are phrases ("meet hygiene standards", "a clear career path"), and what
+a learner must remember in one is usually a single part: the partner verb (**meet**, not
+"reach"), the adjective (a **clear** career path), the preposition (give someone credit
+**for**). A word can carry those **key words** (`words.focus`): one to three words of its term,
+side by side, as the term writes them. The server checks them on save
+(`backend/src/words/word-focus.ts`) and drops them when the term changes and they no longer
+fit; the frontend reads them the same way (`frontend/src/types/focus.ts`).
+
+- **Every typed gap asks for the key words only**, the rest of the phrase left in the sentence:
+  Penny's `context-blank` sentence and the story (`failed to ____ hygiene standards`,
+  answer "met"), the learner's own example (`fill-blank`), and `type-term`, which shows the
+  meaning and the phrase with its key words left out. Penny is told the key words and the
+  server accepts only a gap that is a form of them. A typed answer is graded against what the
+  gap holds; the whole phrase typed around it counts as right, the key words in another form
+  as a slip (`frontend/src/pages/review/focus.ts`). A word without key words is asked for
+  whole, as before (a pattern word for its longest fixed part).
+- **Penny fills them in.** When the app opens, before writing the next review's questions,
+  `POST /api/agent/word-focus` has her pick and save key words for up to 30 due phrases that
+  have none (`backend/src/agent/focus.*`, `frontend/src/pages/review/keyWords.ts`). An answer
+  that is not words of the term, or is a slot such as "someone", is dropped. "Fill with Penny"
+  suggests them too.
+- **The learner can change them**: the word form's "Key words" field (shown once the term is a
+  phrase), highlighted in the term on the word's page, and the CSV's `focus` column.
+
+Run `npm run migration:run` after pulling this: it adds `words.focus`.
+
+## Hints
+
+Every typed gap (`context-blank`, `fill-blank`, `type-term` and the story's gaps) has a
+**Hint** button. Each press shows a little more in the hint line under the question (announced
+to screen readers): for an answer of several words, one more whole word ("kept u… w…"); for a
+single word, one more letter, up to half of it ("me…" for "meet"). In a story it helps with the
+gap the cursor is in. A right answer after any hint is sent like a spelling slip (`typo: true`,
+the field `POST /api/reviews` already takes), so FSRS rates it Hard at most
+(`frontend/src/pages/review/hints.ts`).
 
 ## Project structure
 

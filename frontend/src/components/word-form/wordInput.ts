@@ -1,3 +1,4 @@
+import { focusInTerm } from '../../types/focus.ts'
 import { WORD_LIMITS, type PartOfSpeech, type Word, type WordInput } from '../../types/word.ts'
 
 /**
@@ -13,6 +14,8 @@ export interface WordFormValues {
   partOfSpeech: PartOfSpeech | ''
   /** The learner's own notes, possibly over several lines. */
   notes: string
+  /** The key words of a phrase: the part review gaps ask for (see types/focus.ts). */
+  focus: string
 }
 
 /** The name of one text field: every field but the part of speech, which is a list. */
@@ -31,13 +34,14 @@ export function fieldIds(prefix: string) {
     ipa: `${prefix}-ipa`,
     partOfSpeech: `${prefix}-part-of-speech`,
     notes: `${prefix}-notes`,
+    focus: `${prefix}-focus`,
     tags: `${prefix}-tags`,
     topic: `${prefix}-topic`,
   }
 }
 
 /** The text fields from top to bottom: the order in which the first invalid one is looked for. */
-export const TEXT_FIELDS: TextFieldName[] = ['term', 'ipa', 'meaning', 'example', 'notes']
+export const TEXT_FIELDS: TextFieldName[] = ['term', 'focus', 'ipa', 'meaning', 'example', 'notes']
 
 /** What the form starts with: empty when adding, the saved word when editing. */
 export function initialValues(word?: Word): WordFormValues {
@@ -48,6 +52,7 @@ export function initialValues(word?: Word): WordFormValues {
     ipa: word?.ipa ?? '',
     partOfSpeech: word?.partOfSpeech ?? '',
     notes: word?.notes ?? '',
+    focus: word?.focus ?? '',
   }
 }
 
@@ -84,13 +89,18 @@ export function validate(values: WordFormValues): Partial<Record<TextFieldName, 
     errors.notes = `Keep the notes to ${WORD_LIMITS.notesMax} characters or fewer.`
   }
 
+  const focus = values.focus.trim()
+  if (focus !== '' && term !== '' && focusInTerm(term, focus) === null) {
+    errors.focus = 'Use one to three words of the phrase, side by side, as it writes them.'
+  }
+
   return errors
 }
 
 /**
  * Builds what is sent to the API: trimmed text, and `null` for an example left empty.
  *
- * The pronunciation, the part of speech and the notes are sent only when they say something new: for a
+ * The pronunciation, the part of speech, the notes and the key words are sent only when they say something new: for a
  * new word when they are filled in, for `saved` (the word being edited) when they differ from
  * what it has. Left out, the API keeps what the word had (none, for a new word).
  */
@@ -115,5 +125,9 @@ export function toWordInput(
   if (partOfSpeech !== (saved?.partOfSpeech ?? null)) input.partOfSpeech = partOfSpeech
   const notes = values.notes.trim() || null
   if (notes !== (saved?.notes ?? null)) input.notes = notes
+  // As the term writes them, so "Meet" and "meet" are not a change.
+  const focusText = values.focus.trim()
+  const focus = focusText === '' ? null : (focusInTerm(input.term, focusText) ?? focusText)
+  if (focus !== (saved?.focus ?? null)) input.focus = focus
   return input
 }

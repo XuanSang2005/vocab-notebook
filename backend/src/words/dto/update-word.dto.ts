@@ -70,6 +70,16 @@ export class UpdateWordDto {
   @IsOptional()
   notes?: string | null
 
+  /**
+   * Null or an empty string removes the key words. Checked against the term by WordsService,
+   * as the term may not be in the request.
+   */
+  @Transform(({ value }) => trimTextOrNull(value))
+  @MaxCharacters(WORD_LIMITS.focusMax, { message: WORD_MESSAGES.focusTooLong })
+  @IsString({ message: WORD_MESSAGES.focusNotText })
+  @IsOptional()
+  focus?: string | null
+
   /** Replaces the whole list of tags. Cleaned up and de-duplicated first, as when creating. */
   @Transform(({ value }) => normaliseTags(value))
   @MaxCharacters(WORD_LIMITS.tagMax, { each: true, message: WORD_MESSAGES.tagTooLong })

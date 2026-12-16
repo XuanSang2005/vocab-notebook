@@ -7,6 +7,7 @@ import type { ImportWordsDto } from './dto/import-words.dto'
 import type { UpdateWordDto } from './dto/update-word.dto'
 import { Topic } from '../topics/topic.entity'
 import { Word } from './word.entity'
+import { focusInTerm } from './word-focus'
 import { comparableTerm, IMPORT_SKIP_REASONS, WORD_MESSAGES } from './word.rules'
 import type { ImportResult, SkippedWord } from './words.types'
 
@@ -114,10 +115,27 @@ export class WordsService {
     if (changes.ipa !== undefined) word.ipa = changes.ipa
     if (changes.partOfSpeech !== undefined) word.partOfSpeech = changes.partOfSpeech
     if (changes.notes !== undefined) word.notes = changes.notes
+    word.focus = this.focusAfterUpdate(word.focus, word.term, changes.focus)
     if (changes.tags !== undefined) word.tags = changes.tags
     // Null is a change too: it takes the word out of its topic.
     if (changes.topicId !== undefined) word.topicId = changes.topicId
     return this.words.save(word)
+  }
+
+  /**
+   * Gives a word the key words `focus` (Penny's pick), unless it has some already: the learner
+   * may have written their own meanwhile, and theirs win. True when they were saved; false for
+   * a word the user does not have, or key words that are not words of its term (see
+   * `focusInTerm`).
+   */
+  async setFocusIfNone(userId: string, id: string, focus: string): Promise<boolean> {
+    const word = await this.words.findOneBy({ id, userId })
+    if (!word || word.focus) return false
+    const found = focusInTerm(word.term, focus)
+    if (found === null) return false
+    word.focus = found
+    await this.words.save(word)
+    return true
   }
 
   /** Deletes a word. Throws NotFoundException (404) for an unknown id. */
@@ -141,9 +159,29 @@ export class WordsService {
       ipa: fields.ipa ?? null,
       partOfSpeech: fields.partOfSpeech ?? null,
       notes: fields.notes ?? null,
+      // Already checked against the term (WordFieldsDto); stored as the term writes it.
+      focus: fields.focus ? focusInTerm(fields.term, fields.focus) : null,
       tags: fields.tags ?? [],
       topicId,
     })
+  }
+
+  /**
+   * The key words of a word after an update, once its term is the new one: those sent, as the
+   * term writes them (400 when they are not words of the term); or, when none were sent, the
+   * ones it had, unless the term changed and they are no longer in it, so they are dropped.
+   */
+  private focusAfterUpdate(
+    current: string | null,
+    term: string,
+    sent: string | null | undefined,
+  ): string | null {
+    if (sent === undefined) return current ? focusInTerm(term, current) : null
+    if (sent === null) return null
+    const focus = focusInTerm(term, sent)
+    // The message is in a list, as the ValidationPipe sends its messages (400 for a bad field).
+    if (focus === null) throw new BadRequestException([WORD_MESSAGES.focusNotInTerm])
+    return focus
   }
 
   /**

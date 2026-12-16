@@ -90,8 +90,19 @@ describe('toCsvFile', () => {
   it('writes a header row and one quoted-where-needed row per word, after a BOM', () => {
     const text = toCsvFile([word({ tags: ['fruit', 'a1'] }), FULL])
 
-    expect(text.startsWith('﻿term,meaning,example,ipa,partOfSpeech,tags,notes\r\n')).toBe(true)
-    expect(text.split('\r\n')[1]).toBe('apple,quả táo,,,,fruit a1,')
+    expect(text.startsWith('﻿term,meaning,example,ipa,partOfSpeech,tags,notes,focus\r\n')).toBe(
+      true,
+    )
+    expect(text.split('\r\n')[1]).toBe('apple,quả táo,,,,fruit a1,,')
+  })
+
+  it('keeps the key words of a phrase, and imports them back', () => {
+    const phrase = word({ term: 'meet hygiene standards', focus: 'meet' })
+
+    const text = toCsvFile([phrase])
+
+    expect(text.split('\r\n')[1]).toBe('meet hygiene standards,quả táo,,,,,,meet')
+    expect(readImport(text).rows[0]!.word.focus).toBe('meet')
   })
 
   it('imports back to the same words', () => {

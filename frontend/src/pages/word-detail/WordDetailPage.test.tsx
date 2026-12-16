@@ -144,6 +144,20 @@ describe('WordDetailPage', () => {
     expect(screen.queryByText(/part of speech:/i)).not.toBeInTheDocument()
   })
 
+  it('highlights the key words of a phrase in its term, and names them', async () => {
+    getWord.mockResolvedValue({
+      ...petrichor,
+      term: 'meet hygiene standards',
+      focus: 'meet',
+    })
+    renderWordPage()
+
+    const heading = await screen.findByRole('heading', { level: 1 })
+    expect(heading).toHaveTextContent('meet hygiene standards')
+    expect(within(heading).getByText('meet').tagName).toBe('MARK')
+    expect(screen.getByText(/^Key words:/)).toHaveTextContent('Key words: meet')
+  })
+
   it('shows the learner’s notes, keeping their line breaks', async () => {
     getWord.mockResolvedValue({ ...petrichor, notes: 'Greek: petra + ichor.\nFrom a podcast.' })
     renderWordPage()

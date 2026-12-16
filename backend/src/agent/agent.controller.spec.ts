@@ -438,6 +438,30 @@ describe('the agent routes', () => {
       expect(response.body).not.toHaveProperty('alternatives')
     })
 
+    it('suggests the key words of a phrase when they are words of the term', async () => {
+      create.mockResolvedValue(
+        answer(JSON.stringify({ ...giveUp, meaningVi: 'đạt chuẩn', focus: 'Meet' })),
+      )
+
+      const response = await fill({ term: 'meet hygiene standards' })
+
+      expect(response.body.focus).toBe('meet')
+      expect(create.mock.calls[0][0].output_config.format.schema.required).toContain('focus')
+    })
+
+    it.each([
+      ['not words of the term', 'meet hygiene standards', 'reach'],
+      ['for a single word', 'serendipity', 'serendipity'],
+      ['empty', 'give up', ''],
+    ])('leaves out key words that are %s', async (_description, term, focus) => {
+      create.mockResolvedValue(answer(JSON.stringify({ ...giveUp, focus })))
+
+      const response = await fill({ term })
+
+      expect(response.status).toBe(200)
+      expect(response.body).not.toHaveProperty('focus')
+    })
+
     it('answers 422 when the AI judges the term not to be English', async () => {
       create.mockResolvedValue(
         answer(
@@ -571,7 +595,12 @@ describe('the agent routes', () => {
       request(app.getHttpServer()).post('/agent/practice-questions').send(body)
 
     /** One of the signed-in user's words. */
-    async function addWord(fields: { term: string; meaning: string; example?: string }) {
+    async function addWord(fields: {
+      term: string
+      meaning: string
+      example?: string
+      focus?: string
+    }) {
       return app.get(WordsService).create(session.user!.id, { tags: [], ...fields })
     }
 
@@ -744,6 +773,53 @@ describe('the agent routes', () => {
         },
       ])
       expect(create.mock.calls[0][0].system).toContain('longest fixed part')
+    })
+
+    it('blanks only the key words of a word that has some, in the form the sentence needs', async () => {
+      const word = await addWord({
+        term: 'meet hygiene standards',
+        meaning: 'đạt tiêu chuẩn vệ sinh',
+        focus: 'meet',
+      })
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              item({
+                index: 0,
+                sentence: 'The café was closed because it failed to meet hygiene standards.',
+                answer: 'meet hygiene standards',
+              }),
+              item({
+                index: 1,
+                sentence: 'At the meeting we learned the kitchen met hygiene standards.',
+                answer: 'met',
+              }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({
+        items: [
+          { wordId: word.id, kind: 'context-blank' },
+          { wordId: word.id, kind: 'context-blank' },
+        ],
+      })
+
+      expect(response.status).toBe(200)
+      // The whole phrase as the gap is turned away; "met" is cut out as a whole word only.
+      expect(response.body.questions).toEqual([
+        {
+          wordId: word.id,
+          kind: 'context-blank',
+          parts: ['At the meeting we learned the kitchen ', ' hygiene standards.'],
+          answer: 'met',
+        },
+      ])
+      const sent = create.mock.calls[0][0]
+      expect(sent.messages[0].content).toContain('<key_words>meet</key_words>')
+      expect(sent.system).toContain('they decide the answer')
     })
 
     it('never asks about another user’s word', async () => {
