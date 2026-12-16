@@ -236,7 +236,9 @@ export class AgentService {
     const words = new Map((await this.words.findAll(userId)).map((word) => [word.id, word]))
     const asked = items.flatMap(({ wordId, kind }) => {
       const word = words.get(wordId)
-      return word ? [{ wordId, kind, example: word.example, term: word.term, word }] : []
+      return word
+        ? [{ wordId, kind, example: word.example, term: word.term, focus: word.focus, word }]
+        : []
     })
     if (asked.length === 0) return []
 

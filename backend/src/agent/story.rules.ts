@@ -56,6 +56,8 @@ export const STORY_MESSAGES = {
 export interface StoryWord {
   id: string
   term: string
+  /** The word's key words, when it has some: its gap holds only them (see `fitsGap`). */
+  focus?: string | null
 }
 
 /** One stretch of the passage: plain text, or the gap where one of the words stands. */
@@ -169,6 +171,15 @@ export function fitsTerm(form: string, term: string): boolean {
   return parts.some((part) => words(part) === longest && isFormOf(form, part))
 }
 
+/**
+ * Whether `form` can be the gap of `word` in a story: a form of its key words when it has some
+ * ("met" for "meet" in "meet hygiene standards", the rest of the phrase left around the gap),
+ * else a form of the term as `fitsTerm` says.
+ */
+export function fitsGap(form: string, word: StoryWord): boolean {
+  return word.focus ? isFormOf(form, word.focus) : fitsTerm(form, word.term)
+}
+
 /** A pattern that finds `phrase` as whole words in folded text. */
 function wholeWords(phrase: string): RegExp {
   const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -206,7 +217,7 @@ function readPassage(raw: unknown, words: readonly StoryWord[]): StorySegment[] 
     const number = Number(match[1])
     const answer = match[2]!.trim()
     const word = words[number - 1]
-    if (!word || used.has(number) || answer === '' || !fitsTerm(answer, word.term)) return null
+    if (!word || used.has(number) || answer === '' || !fitsGap(answer, word)) return null
     used.add(number)
     const before = passage.slice(rest, match.index)
     if (before !== '') segments.push({ type: 'text', text: before })
@@ -228,8 +239,9 @@ function readPassage(raw: unknown, words: readonly StoryWord[]): StorySegment[] 
   const plain = texts.map(fold)
   for (const segment of segments) {
     if (segment.type !== 'blank') continue
-    const term = words.find((word) => word.id === segment.wordId)!.term
+    const { term, focus } = words.find((word) => word.id === segment.wordId)!
     const forms = new Set([withoutLead(fold(term)), withoutLead(fold(segment.answer))])
+    if (focus) forms.add(withoutLead(fold(focus)))
     for (const form of forms) {
       if (plain.some((text) => wholeWords(form).test(text))) return null
     }

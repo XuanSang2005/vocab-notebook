@@ -14,6 +14,7 @@ The passage:
 - Marks each word where it stands as {{n|form}}: n is the word's number, form is the word exactly as the sentence uses it, conjugated or inflected if the grammar needs it, for example {{1|affected}} or {{2|kept up with}}. Nothing else goes inside the braces.
 - For a word that is a pattern with slots (A, B, X, sb, sth, someone, one's, ...), fills the slots with words of the story and marks only the longest fixed part of the pattern, leaving the slot words outside the marker: "Mai {{2|cares more about}} comfort than speed" for "care more about A than B".
 - Keeps a phrase together inside one marker: write "{{3|turned off}} the lights", not "turned the lights off".
+- For a word given with <key_words>, writes the whole phrase in the passage, its words together as in the phrase, but puts only the key words inside the marker, in the form the sentence needs, and leaves the rest of the phrase around it: "the kitchen failed to {{4|meet}} hygiene standards" for "meet hygiene standards" with the key words "meet". This comes before the rules for patterns and for keeping a phrase together.
 - Uses a form that starts like the word. If the grammar would need an irregular form that looks nothing like the word (go → went), write the sentence so that another form fits instead.
 - Makes each gap fair: the sentence around it should point to that word and not to another of the words given or a common synonym.
 
@@ -56,6 +57,7 @@ export function describeStoryWords(words: readonly Word[]): string {
         `<term>${word.term}</term>`,
         `<meaning>${word.meaning}</meaning>`,
         word.partOfSpeech && `<part_of_speech>${word.partOfSpeech}</part_of_speech>`,
+        word.focus && `<key_words>${word.focus}</key_words>`,
         '</word>',
       ]
         .filter(Boolean)
