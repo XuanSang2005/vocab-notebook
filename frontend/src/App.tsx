@@ -13,6 +13,7 @@ import { MissedPage } from './pages/review/MissedPage.tsx'
 import { PrepareReview } from './pages/review/PrepareReview.tsx'
 import { ReviewPage } from './pages/review/ReviewPage.tsx'
 import { StoryReviewPage } from './pages/review/StoryReviewPage.tsx'
+import { TalkReviewPage } from './pages/review/TalkReviewPage.tsx'
 import { StatsPage } from './pages/stats/StatsPage.tsx'
 import { TopicPage } from './pages/topic/TopicPage.tsx'
 import { WordDetailPage } from './pages/word-detail/WordDetailPage.tsx'
@@ -40,6 +41,7 @@ export function App() {
             <Route path={paths.review} element={<ReviewPage />} />
             <Route path={paths.missed} element={<MissedPage />} />
             <Route path={paths.reviewStory} element={<StoryReviewPage />} />
+            <Route path={paths.reviewTalk} element={<TalkReviewPage />} />
             <Route path={paths.capture} element={<CapturePage />} />
             <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
             <Route path={paths.stats} element={<StatsPage />} />

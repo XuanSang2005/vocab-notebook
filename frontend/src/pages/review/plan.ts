@@ -30,13 +30,55 @@ export function levelOf(state: ReviewStateName): Level {
 }
 
 /**
- * Penny's kinds for each level past `new`: a word being learned meets it in a new sentence,
- * or picks the sentence that uses it well; a learned word is also translated into and
- * written in a sentence of the learner's own.
+ * Penny's kinds for each level past `new`, each with its weight: how many turns it gets for
+ * one turn of a kind of weight 1. A word being learned meets it in a new sentence, picks the
+ * sentence that uses it well, or translates a Vietnamese sentence with it; a learned word is
+ * also written in a sentence of the learner's own, and used to answer a question of Penny's.
+ *
+ * Translating comes up most for a learned word (a third of its questions, twice as often as
+ * each other kind): most words are collocations and phrases, and saying a Vietnamese idea in
+ * English with the exact phrase is the practice the learner asked for most.
  */
+export const AI_KIND_WEIGHTS: Record<
+  Exclude<Level, 'new'>,
+  Readonly<Partial<Record<AiKind, number>>>
+> = {
+  learning: { 'context-blank': 1, 'pick-usage': 1, translate: 1 },
+  review: {
+    translate: 2,
+    'write-sentence': 1,
+    'answer-question': 1,
+    'context-blank': 1,
+    'pick-usage': 1,
+  },
+}
+
+/** The kinds each level past `new` may be asked (see `AI_KIND_WEIGHTS`). */
 export const AI_KINDS_BY_LEVEL: Record<Exclude<Level, 'new'>, readonly AiKind[]> = {
-  learning: ['context-blank', 'pick-usage'],
-  review: ['translate', 'write-sentence', 'context-blank', 'pick-usage'],
+  learning: Object.keys(AI_KIND_WEIGHTS.learning) as AiKind[],
+  review: Object.keys(AI_KIND_WEIGHTS.review) as AiKind[],
+}
+
+/**
+ * One round of turns for `weights`: the kinds in an order shuffled once, each as many times
+ * as its weight, its turns spread evenly over the round, so a kind with two turns is never
+ * asked twice in a row, not even from the end of one round to the start of the next.
+ *
+ * Each turn gets a place between 0 and 1: a kind's first turn is placed by its place in the
+ * shuffled order, its others evenly after it (`(turn + offset) / weight`); the round is the
+ * turns sorted by place.
+ */
+export function turnOrder(
+  weights: Readonly<Partial<Record<AiKind, number>>>,
+  random: Random = Math.random,
+): AiKind[] {
+  const kinds = shuffle(Object.keys(weights) as AiKind[], random)
+  const turns = kinds.flatMap((kind, index) => {
+    const weight = weights[kind] ?? 0
+    const offset = (index + 0.5) / kinds.length
+    return Array.from({ length: weight }, (_, turn) => ({ kind, place: (turn + offset) / weight }))
+  })
+  return turns.sort((a, b) => a.place - b.place).map((turn) => turn.kind)
 }
 
 /** The kinds the app falls back on when Penny cannot write a question: a blank in the word's own example, else typing it. */
@@ -49,15 +91,16 @@ export type Prepared = (
 
 /**
  * Penny's kind of question for each of `words` past `new`: each level's kinds take turns, in
- * an order shuffled once. Used to plan a review, and to have its questions written ahead.
+ * an order shuffled once, a kind of weight 2 twice a round (see `turnOrder`). Used to plan a
+ * review, and to have its questions written ahead.
  */
 export function aiKindsFor(
   words: ReadonlyArray<{ word: Word; level: Exclude<Level, 'new'> }>,
   random: Random = Math.random,
 ): Array<{ word: Word; kind: AiKind }> {
   const orders = {
-    learning: shuffle(AI_KINDS_BY_LEVEL.learning, random),
-    review: shuffle(AI_KINDS_BY_LEVEL.review, random),
+    learning: turnOrder(AI_KIND_WEIGHTS.learning, random),
+    review: turnOrder(AI_KIND_WEIGHTS.review, random),
   }
   const turns = { learning: 0, review: 0 }
   return words.map(({ word, level }) => {

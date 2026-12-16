@@ -1,4 +1,5 @@
 import { countCharacters } from '../validation/max-characters.decorator'
+import { mentionsTerm, readAsked } from './answer.rules'
 import { fitsTerm, isFormOf } from './story.rules'
 import { patternParts } from './term-pattern'
 
@@ -12,14 +13,22 @@ import { patternParts } from './term-pattern'
  * - `translate`: a Vietnamese sentence to put into English with the word; the AI grades it.
  * - `write-sentence`: the learner writes a sentence of their own with the word; the AI grades
  *   it. Nothing is written beforehand for this one.
+ * - `answer-question`: the AI asks a short personal question that a good answer would use the
+ *   word in ("What do you do when you want to rest well before a big day?" for "get a better
+ *   night's sleep"); the learner answers in a sentence or two with it, and the AI grades that.
  */
 
 /** The kinds the helper writes beforehand (POST /api/agent/practice-questions). */
-export const WRITTEN_KINDS = ['context-blank', 'pick-usage', 'translate'] as const
+export const WRITTEN_KINDS = [
+  'context-blank',
+  'pick-usage',
+  'translate',
+  'answer-question',
+] as const
 export type WrittenKind = (typeof WRITTEN_KINDS)[number]
 
 /** The kinds the helper grades (POST /api/agent/grade-sentence). */
-export const GRADED_KINDS = ['translate', 'write-sentence'] as const
+export const GRADED_KINDS = ['translate', 'write-sentence', 'answer-question'] as const
 export type GradedKind = (typeof GRADED_KINDS)[number]
 
 /** How a sentence was judged: right, right but for a small slip, or wrong. */
@@ -50,6 +59,7 @@ export const PRACTICE_MESSAGES = {
   answerNotText: 'The sentence must be text.',
   answerTooLong: `The sentence must be at most ${PRACTICE_LIMITS.sentenceMax} characters.`,
   sourceRequired: 'A translation needs the Vietnamese sentence it translates (source).',
+  questionRequired: 'An answer needs the question it answers (source).',
   sourceNotText: 'The Vietnamese sentence must be text.',
   sourceTooLong: `The Vietnamese sentence must be at most ${PRACTICE_LIMITS.sentenceMax} characters.`,
   /** 502: the AI answered, but not with something usable. */
@@ -83,6 +93,14 @@ export type WrittenQuestion =
       vietnamese: string
       /** A good English translation that uses the word, shown after the answer. */
       reference: string
+    }
+  | {
+      wordId: string
+      kind: 'answer-question'
+      /** The question to answer, in English, without the word in it. */
+      question: string
+      /** A short answer that uses the word, shown after the learner's. */
+      sample: string
     }
 
 /** How the helper judged a sentence the learner wrote. */
@@ -235,6 +253,14 @@ function readOne(
       const reference = text(raw.reference, sentenceMax)
       if (vietnamese === '' || reference === '') return null
       return { wordId: item.wordId, kind: 'translate', vietnamese, reference }
+    }
+
+    case 'answer-question': {
+      // The sample answer comes in `reference`, the field a translation's answer uses.
+      const question = readAsked(raw.question)
+      const sample = text(raw.reference, sentenceMax)
+      if (question === null || sample === '' || mentionsTerm(question, item.term)) return null
+      return { wordId: item.wordId, kind: 'answer-question', question, sample }
     }
   }
 }

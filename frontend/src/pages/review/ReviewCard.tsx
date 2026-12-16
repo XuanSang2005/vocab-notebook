@@ -26,7 +26,11 @@ export function ReviewCard({ question, onSkipPending, ...props }: ReviewCardProp
   if (question.kind === 'pending') {
     return <PendingCard topic={props.topic} onSkip={onSkipPending} />
   }
-  if (question.kind === 'translate' || question.kind === 'write-sentence') {
+  if (
+    question.kind === 'translate' ||
+    question.kind === 'write-sentence' ||
+    question.kind === 'answer-question'
+  ) {
     return <SentenceCard question={question} {...props} />
   }
   return <QuestionCard question={question} {...props} />

@@ -229,7 +229,7 @@ export class AgentService {
   /**
    * Review questions about `userId`'s words that test whether they can be used: a new sentence
    * with the word left out, three sentences to pick the good one from, a Vietnamese sentence
-   * to translate. One call for all of them. A question the AI did not write well is left out,
+   * to translate, a question to answer with the word. One call for all of them. A question the AI did not write well is left out,
    * and so is one about a word the user does not have; the review asks another kind instead.
    */
   async practiceQuestions(userId: string, items: PracticeItemDto[]): Promise<WrittenQuestion[]> {

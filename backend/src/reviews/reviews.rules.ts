@@ -42,11 +42,18 @@ export const RECALL_KINDS = [
 ] as const
 
 /**
- * Questions where the learner writes a whole sentence with the word (translates one, or makes
- * one up) and the AI helper grades it. A right answer is Good however fast it came: writing a
- * sentence takes as long as it takes, so speed says nothing about how well the word is known.
+ * Questions where the learner writes a whole sentence with the word (translates one, makes
+ * one up, or answers a question of the AI helper's with it) and the helper grades it. A right
+ * answer is Good however fast it came: writing a sentence takes as long as it takes, so speed
+ * says nothing about how well the word is known. `talk-answer` is one word of an answer in
+ * "Talk with Penny", where one answer uses two or three words and each is graded on its own.
  */
-export const PRODUCTION_KINDS = ['translate', 'write-sentence'] as const
+export const PRODUCTION_KINDS = [
+  'translate',
+  'write-sentence',
+  'answer-question',
+  'talk-answer',
+] as const
 
 /**
  * A right answer to a recognition question that took longer than this (in milliseconds) is

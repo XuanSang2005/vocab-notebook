@@ -613,6 +613,7 @@ describe('the agent routes', () => {
       wrong: [],
       vietnamese: '',
       reference: '',
+      question: '',
       ...fields,
     })
 
@@ -822,6 +823,76 @@ describe('the agent routes', () => {
       expect(sent.system).toContain('they decide the answer')
     })
 
+    it('writes a question for the learner to answer with the word, and a sample answer', async () => {
+      const sleep = await addWord({
+        term: "get a better night's sleep",
+        meaning: 'ngủ ngon hơn',
+      })
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              item({
+                index: 0,
+                question: ' What do you do when you want to rest well before an important day? ',
+                reference: "I turn my phone off early to get a better night's sleep.",
+              }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({ items: [{ wordId: sleep.id, kind: 'answer-question' }] })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([
+        {
+          wordId: sleep.id,
+          kind: 'answer-question',
+          question: 'What do you do when you want to rest well before an important day?',
+          sample: "I turn my phone off early to get a better night's sleep.",
+        },
+      ])
+      const sent = create.mock.calls[0][0]
+      expect(sent.messages[0].content).toContain('<item index="0" kind="answer-question">')
+      expect(sent.system).toContain('"answer-question"')
+      expect(sent.output_config.format.schema.properties.items.items.required).toContain('question')
+    })
+
+    it('leaves out a question to answer that gives the word away or is no question', async () => {
+      const word = await addWord({ term: 'meet hygiene standards', meaning: 'đạt chuẩn vệ sinh' })
+      const sample = 'Our kitchen has to meet hygiene standards every day.'
+      create.mockResolvedValue(
+        answer(
+          JSON.stringify({
+            items: [
+              // The phrase itself is in the question: the learner would only copy it.
+              item({
+                index: 0,
+                question: 'How does your kitchen meet hygiene standards?',
+                reference: sample,
+              }),
+              // Not a question.
+              item({
+                index: 1,
+                question: 'Tell me about the kitchen where you work.',
+                reference: sample,
+              }),
+              // No sample answer.
+              item({ index: 2, question: 'What does a restaurant kitchen need to pass a check?' }),
+            ],
+          }),
+        ),
+      )
+
+      const response = await practice({
+        items: [0, 1, 2].map(() => ({ wordId: word.id, kind: 'answer-question' })),
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body.questions).toEqual([])
+    })
+
     it('never asks about another user’s word', async () => {
       const theirs = await app.get(WordsService).create('00000000-0000-4000-8000-000000000000', {
         term: 'secret',
@@ -882,7 +953,7 @@ describe('the agent routes', () => {
       [
         'an unknown kind',
         { items: [{ wordId: '00000000-0000-4000-8000-000000000001', kind: 'write-sentence' }] },
-        'The kind must be one of: context-blank, pick-usage, translate.',
+        'The kind must be one of: context-blank, pick-usage, translate, answer-question.',
       ],
       [
         'a word id that is not a uuid',
@@ -971,6 +1042,28 @@ describe('the agent routes', () => {
       )
     })
 
+    it('sends the question an answer answers', async () => {
+      const word = await keepUp()
+      create.mockResolvedValue(
+        answer(JSON.stringify({ verdict: 'correct', feedback: 'Tốt lắm.', better: '' })),
+      )
+
+      const response = await gradeSentence({
+        wordId: word.id,
+        kind: 'answer-question',
+        answer: 'I follow a few blogs to keep up with the news.',
+        source: 'How do you stay informed about what happens in the world?',
+      })
+
+      expect(response.status).toBe(200)
+      expect(response.body).toEqual({ verdict: 'correct', feedback: 'Tốt lắm.', better: '' })
+      const sent = create.mock.calls[0][0]
+      expect(sent.system).toContain('"answer-question"')
+      expect(sent.messages[0].content).toContain(
+        '<task>answer-question</task>\n<question>How do you stay informed about what happens in the world?</question>',
+      )
+    })
+
     it('answers 404 for a word the user does not have, without calling the AI', async () => {
       const response = await gradeSentence({
         wordId: '00000000-0000-4000-8000-000000000001',
@@ -1027,6 +1120,11 @@ describe('the agent routes', () => {
         'A translation needs the Vietnamese sentence it translates (source).',
       ],
       [
+        'an answer without its question',
+        { kind: 'answer-question', answer: 'I read blogs.' },
+        'An answer needs the question it answers (source).',
+      ],
+      [
         'a sentence that is too long',
         { kind: 'write-sentence', answer: 'a'.repeat(501) },
         'The sentence must be at most 500 characters.',
@@ -1034,7 +1132,7 @@ describe('the agent routes', () => {
       [
         'a kind that is not graded',
         { kind: 'pick-usage', answer: 'I try.' },
-        'The kind must be one of: translate, write-sentence.',
+        'The kind must be one of: translate, write-sentence, answer-question.',
       ],
     ])('answers 400 for %s', async (_case, fields, message) => {
       const response = await gradeSentence({

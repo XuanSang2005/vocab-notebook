@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { reviewsApi } from '../../api/reviews.ts'
 import { useLoad } from '../../api/useLoad.ts'
 import { StoryReviewLink } from '../../components/StoryReviewLink.tsx'
+import { TalkReviewLink } from '../../components/TalkReviewLink.tsx'
 import { primaryButton, quietButton } from '../../components/styles.ts'
 import { countLabel } from '../../components/word-list/filters.ts'
 import { paths } from '../../routes.ts'
@@ -61,6 +62,7 @@ export function DueToday() {
             Review now
           </Link>
           <StoryReviewLink due={dueNow + newCount} />
+          <TalkReviewLink due={dueNow + newCount} />
         </div>
       </Panel>
     )

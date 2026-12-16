@@ -16,6 +16,8 @@ export const paths = {
   reviewTopic: (id: string) => `/app/review?topic=${encodeURIComponent(id)}`,
   /** A review of a few due words through a short story Penny writes (pages/review/story.ts). */
   reviewStory: '/app/review/story',
+  /** "Talk with Penny": her questions, answered with a few due words (pages/review/talk.ts). */
+  reviewTalk: '/app/review/talk',
   /** The words answered wrongly lately, to look over and review again. */
   missed: '/app/review/missed',
   /**
