@@ -109,6 +109,10 @@ describe('ReviewPage with Penny', () => {
 
     const story = await screen.findByRole('link', { name: 'Review with a story' })
     expect(story).toHaveAttribute('href', '/app/review/story')
+    expect(screen.getByRole('link', { name: 'Talk with Penny' })).toHaveAttribute(
+      'href',
+      '/app/review/talk',
+    )
 
     // Once the review is under way, the offer is gone.
     // The first question asks to pick a meaning: any pick answers it.
@@ -116,6 +120,7 @@ describe('ReviewPage with Penny', () => {
     await user.click(within(answers).getAllByRole('button')[0]!)
     await user.click(screen.getByRole('button', { name: /Next|See the result/ }))
     expect(screen.queryByRole('link', { name: 'Review with a story' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Talk with Penny' })).not.toBeInTheDocument()
   })
 
   it('does not offer a story with fewer than four words due', async () => {
