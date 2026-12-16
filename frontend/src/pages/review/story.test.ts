@@ -22,7 +22,9 @@ const at = (state: ReviewStateName, one: Word): DueItem => ({
 })
 
 describe('pickStoryWords', () => {
-  const words = Array.from({ length: 8 }, (_, index) => word(`w${index}`, `term${index}`))
+  const inTopic = (topicId: string | null, id: string): Word => ({ ...word(id, id), topicId })
+  const words = Array.from({ length: 8 }, (_, index) => inTopic('t', `w${index}`))
+  const ids = (picked: Word[] | null) => picked?.map((one) => one.id)
 
   it(`needs at least ${STORY_WORDS.min} words`, () => {
     expect(pickStoryWords(words.slice(0, 3).map((one) => at('review', one)))).toBeNull()
@@ -31,7 +33,7 @@ describe('pickStoryWords', () => {
 
   it(`takes at most ${STORY_WORDS.max}, in the order the server ranked them`, () => {
     const picked = pickStoryWords(words.map((one) => at('review', one)))
-    expect(picked?.map((one) => one.id)).toEqual(['w0', 'w1', 'w2', 'w3', 'w4', 'w5'])
+    expect(ids(picked)).toEqual(['w0', 'w1', 'w2', 'w3', 'w4', 'w5'])
   })
 
   it('puts words met before ahead of new ones, and uses new ones to make up the number', () => {
@@ -42,7 +44,40 @@ describe('pickStoryWords', () => {
       at('relearning', words[3]!),
       at('learning', words[4]!),
     ]
-    expect(pickStoryWords(due)?.map((one) => one.id)).toEqual(['w1', 'w3', 'w4', 'w0', 'w2'])
+    expect(ids(pickStoryWords(due))).toEqual(['w1', 'w3', 'w4', 'w0', 'w2'])
+  })
+
+  it('keeps to one topic when one has enough words due, so the story has one subject', () => {
+    const due = [
+      at('review', inTopic('work', 'work1')),
+      at('review', inTopic('food', 'food1')),
+      at('review', inTopic('food', 'food2')),
+      at('review', inTopic('family', 'family1')),
+      at('review', inTopic('food', 'food3')),
+      at('new', inTopic('food', 'food4')),
+      at('review', inTopic('work', 'work2')),
+    ]
+    expect(ids(pickStoryWords(due))).toEqual(['food1', 'food2', 'food3', 'food4'])
+  })
+
+  it('of the topics with enough words, takes the one whose words come first', () => {
+    const due = [
+      ...['a1', 'a2', 'a3', 'a4'].map((id) => at('new', inTopic('a', id))),
+      ...['b1', 'b2', 'b3', 'b4'].map((id) => at('review', inTopic('b', id))),
+    ]
+    expect(ids(pickStoryWords(due))).toEqual(['b1', 'b2', 'b3', 'b4'])
+  })
+
+  it(`mixes topics only when none has enough, and then takes just ${STORY_WORDS.min} words`, () => {
+    const due = [
+      at('review', inTopic('work', 'work1')),
+      at('review', inTopic(null, 'loose1')),
+      at('review', inTopic('food', 'food1')),
+      at('review', inTopic(null, 'loose2')),
+      at('review', inTopic('work', 'work2')),
+      at('review', inTopic('food', 'food2')),
+    ]
+    expect(ids(pickStoryWords(due))).toEqual(['work1', 'loose1', 'food1', 'loose2'])
   })
 })
 

@@ -23,12 +23,29 @@ export const STORY_WORDS = { min: 4, max: 6 }
  * The words for a story from the words due, or null when there are too few. Words met before
  * come first, in the order the server ranked them (most overdue first): a story is a good way
  * to meet a word again, but a hard first meeting. New words make up the number.
+ *
+ * The words keep to one topic when one has at least the minimum due: words noted together
+ * belong to one subject, so they make one story. Six words from work, family and cooking
+ * forced into 80 words make a passage that jumps from scene to scene. Of the topics with
+ * enough words, the one whose words come first is taken. When none has enough, the first words
+ * of any topic are mixed, but only the minimum: fewer unrelated words are easier to tie into
+ * one scene.
  */
 export function pickStoryWords(due: readonly DueItem[]): Word[] | null {
   const met = due.filter((item) => item.review.state !== 'new')
   const fresh = due.filter((item) => item.review.state === 'new')
-  const picked = [...met, ...fresh].slice(0, STORY_WORDS.max).map((item) => item.word)
-  return picked.length >= STORY_WORDS.min ? picked : null
+  const ranked = [...met, ...fresh].map((item) => item.word)
+
+  const byTopic = new Map<string, Word[]>()
+  for (const word of ranked) {
+    if (word.topicId === null) continue
+    byTopic.set(word.topicId, [...(byTopic.get(word.topicId) ?? []), word])
+  }
+  // A Map keeps the order of first insertion: the topic whose first word ranks highest first.
+  for (const words of byTopic.values()) {
+    if (words.length >= STORY_WORDS.min) return words.slice(0, STORY_WORDS.max)
+  }
+  return ranked.length >= STORY_WORDS.min ? ranked.slice(0, STORY_WORDS.min) : null
 }
 
 /**

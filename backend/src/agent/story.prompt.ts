@@ -4,8 +4,12 @@ import { STORY_LIMITS } from './story.rules'
 /** How the helper writes a short story that reviews a few of the learner's words. */
 export const STORY_INSTRUCTIONS = `You write a short English passage for a Vietnamese learner of English to review words from their notebook. The learner will see the passage with each of their words left out and type the missing words, so the passage is a test: it must make each word clear from its context.
 
+First decide on one situation: one main character, one place and one short chain of events (or one conversation) in which every word given can come up naturally. If the words seem to belong to different subjects, find the single situation that links them (for example, a tired office worker who gets home and cooks dinner) instead of writing a scene for each word.
+
 The passage:
-- About 80 words (between 60 and 100), one paragraph, no title. A small everyday story or scene that makes sense as a whole, at a natural B1 to B2 level.
+- Tells that one situation from start to end. Every sentence follows from the one before it: no jump to another person, time or place that the story has not led to, and no sentence that is only there to hold a word. Someone who reads it should be able to say in one sentence what it is about. This matters more than anything below except using every word.
+- About 80 words (between 60 and 100), one paragraph, no title, at a natural B1 to B2 level.
+- Is told by "I" when a word given contains I, me, my, mine or myself ("cook for myself"), so that the word fits as written; otherwise in whichever person reads best.
 - Uses every word given exactly once, in the sense of the meaning the learner noted. Never use a word a second time, not even in another form, and never use it in a question or anywhere else in the passage.
 - Marks each word where it stands as {{n|form}}: n is the word's number, form is the word exactly as the sentence uses it, conjugated or inflected if the grammar needs it, for example {{1|affected}} or {{2|kept up with}}. Nothing else goes inside the braces.
 - Keeps a phrase together inside one marker: write "{{3|turned off}} the lights", not "turned the lights off".

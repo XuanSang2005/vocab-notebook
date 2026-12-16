@@ -26,7 +26,7 @@ const record = vi.mocked(reviewsApi.record)
 const write = vi.mocked(writeStory)
 
 function word(id: string, term: string, meaning: string): Word {
-  return { id, term, meaning, example: null, tags: [], topicId: null, createdAt: '2026-01-01' }
+  return { id, term, meaning, example: null, tags: [], topicId: 'travel', createdAt: '2026-01-01' }
 }
 
 const AFFECT = word('a1', 'affect', 'ảnh hưởng')

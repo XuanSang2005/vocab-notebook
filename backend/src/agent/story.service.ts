@@ -47,8 +47,11 @@ export class StoryService {
         this.ai.messages.create({
           model: MODEL,
           max_tokens: 16000,
-          // The learner waits for the story: keep it quick. A broken one is asked for again.
-          output_config: { effort: 'low', format: STORY_FORMAT },
+          // Medium, not low: at low effort the model fitted every word in but wrote a scene per
+          // word, a passage that jumped from work to a grandmother to cooking. Tying four to
+          // six words into one story needs a moment of planning; the learner waits a little
+          // longer for a passage worth reading. A broken one is still asked for again.
+          output_config: { effort: 'medium', format: STORY_FORMAT },
           system: STORY_INSTRUCTIONS,
           messages: [{ role: 'user', content: describeStoryWords(asked) }],
         }),
