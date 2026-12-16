@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { SLOW_RATE } from '../../components/SpeakButton.tsx'
 import { field, primaryButton, quietButton } from '../../components/styles.ts'
@@ -6,8 +6,11 @@ import { cancelSpeech, useSpeech } from '../../hooks/useSpeech.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { BooCrowd } from './BooCrowd.tsx'
-import { firstLetters, promptStyle, rightText, TASKS, wrongText } from './card.ts'
+import { promptStyle, rightText, TASKS, wrongText } from './card.ts'
 import { chosenWordId } from './chosen.ts'
+import { gapAnswer, gappedText, keyWordsOf } from './focus.ts'
+import { HintButton } from './HintButton.tsx'
+import { hintAt, hintLevels } from './hints.ts'
 import { grade, type Question, type Response } from './quiz.ts'
 import { spellingDiff, type Segment, type TypedGrade } from './spelling.ts'
 
@@ -32,7 +35,10 @@ interface QuestionCardProps {
 export interface Outcome {
   /** True for a right answer, one with a small spelling slip included. */
   correct: boolean
-  /** True when the answer was right but for a small spelling slip (see `gradeTyped`). */
+  /**
+   * True when the answer was right but not cleanly: a small spelling slip (see `gradeTyped`),
+   * or found with a hint. Spaced repetition then rates it Hard at most.
+   */
   typo: boolean
   /** Milliseconds from the card appearing to the answer. */
   ms: number
@@ -65,18 +71,34 @@ export function QuestionCard({
   const [shownAt] = useState(() => Date.now())
   /** When the answer was given, in milliseconds since 1970. */
   const [answeredAt, setAnsweredAt] = useState(0)
+  /** How many times "Hint" was pressed (see hints.ts). */
+  const [hints, setHints] = useState(0)
   const { word } = question
   const answered = given !== null
   const correct = answered && result !== 'wrong'
   const slip = answered && result === 'close'
-  /** For a slip: the letters that were off, in the term (as the sentence uses it) and in the answer. */
+  /** A right answer found with a hint: known, but not cleanly. */
+  const hinted = correct && hints > 0
+  /** What a typed gap holds (the key words, or the whole term), and the text around it. */
+  const gap = gapAnswer(question)
+  const gapped = gappedText(question)
+  /**
+   * For a slip: the letters that were off, in what the gap holds and in the answer. Against
+   * the whole phrase when more words were typed than the gap holds ("met hygiene standrds").
+   */
+  const diffTarget =
+    gapped && typeof given === 'string' && wordCount(given) > wordCount(gapped.answer)
+      ? gapped.parts.join(gapped.answer)
+      : (gapped?.answer ?? word.term)
   const diff =
-    slip && typeof given === 'string'
-      ? spellingDiff(
-          given,
-          question.kind === 'context-blank' ? { ...word, term: question.answer } : word,
-        )
-      : null
+    slip && typeof given === 'string' ? spellingDiff(given, { ...word, term: diffTarget }) : null
+  /** Whether the letters of the slip can be marked inside the gap. */
+  const diffInGap = gapped !== null && diffTarget === gapped.answer
+  /** The hint shown: the first letters from the start on Penny's gaps, else once asked for. */
+  const freeLevel = question.kind === 'context-blank' ? 0 : -1
+  const hintLevel = freeLevel + hints
+  const hint = gap !== null && hintLevel >= 0 ? hintAt(gap, hintLevel) : null
+  const moreHints = gap !== null && hintLevel < hintLevels(gap) - 1
   // A wrong answer is booed. Giving up ("I don't know", an empty answer) is not.
   const booed = answered && !correct && given !== ''
   const chosen = answered && !correct ? chosenWordId(question, given) : null
@@ -108,6 +130,19 @@ export function QuestionCard({
 
         <div className="mt-5">
           <Prompt question={question} />
+          {/* Always in the page for a gap, so screen readers announce each new hint. */}
+          {gap !== null && (
+            <p
+              aria-live="polite"
+              className={hint === null ? undefined : 'mt-4 text-sm text-ink/70'}
+            >
+              {hint !== null && (
+                <>
+                  Starts with <span className="font-medium text-ink">{hint}</span>
+                </>
+              )}
+            </p>
+          )}
         </div>
 
         <div className="mt-8">
@@ -184,11 +219,17 @@ export function QuestionCard({
               placeholder={
                 question.kind === 'listen-type'
                   ? 'Type what you hear'
-                  : question.kind === 'context-blank'
-                    ? 'Type the missing word'
+                  : gapped !== null
+                    ? wordCount(gapped.answer) > 1
+                      ? 'Type the missing words'
+                      : 'Type the missing word'
                     : 'Type the word'
               }
               onAnswer={give}
+              {...(gap !== null && {
+                onHint: () => setHints((count) => count + 1),
+                moreHints,
+              })}
             />
           )}
         </div>
@@ -200,20 +241,22 @@ export function QuestionCard({
               <p className={`font-medium ${correct ? rightText : wrongText}`}>
                 {slip
                   ? 'Almost! Watch the spelling:'
-                  : correct
-                    ? 'Correct!'
-                    : given === ''
-                      ? 'Here is the answer'
-                      : 'Not quite'}
+                  : hinted
+                    ? 'Correct, with a hint'
+                    : correct
+                      ? 'Correct!'
+                      : given === ''
+                        ? 'Here is the answer'
+                        : 'Not quite'}
               </p>
-              {question.kind === 'context-blank' && (
+              {gapped && (
                 <p className="mt-2 text-lg leading-snug wrap-anywhere">
-                  {question.parts.map((part, index) => (
+                  {gapped.parts.map((part, index) => (
                     // The parts never change order, so their place is a safe key.
                     <span key={index}>
                       {index > 0 && (
                         <strong className="font-semibold text-grape">
-                          {diff ? <Marked segments={diff.term} /> : question.answer}
+                          {diff && diffInGap ? <Marked segments={diff.term} /> : gapped.answer}
                         </strong>
                       )}
                       {part}
@@ -227,10 +270,10 @@ export function QuestionCard({
                 className="mt-2 rounded-2xl bg-white/75 px-4 py-3 ring-1 ring-ink/10"
               >
                 <p className="font-display text-xl tracking-tight wrap-anywhere">
-                  {diff && question.kind !== 'context-blank' ? (
+                  {diff && gapped === null ? (
                     <Marked segments={diff.term} />
                   ) : (
-                    word.term
+                    <TermWithKeyWords word={word} />
                   )}
                 </p>
                 <p className="mt-1 wrap-anywhere whitespace-pre-line">{word.meaning}</p>
@@ -256,7 +299,8 @@ export function QuestionCard({
                 onClick={() =>
                   onNext({
                     correct,
-                    typo: slip,
+                    // A hint caps the answer at Hard, as a slip does (see hints.ts).
+                    typo: slip || hinted,
                     ms: answeredAt - shownAt,
                     answeredAt: new Date(answeredAt),
                     ...(chosen && { chosenWordId: chosen }),
@@ -380,10 +424,6 @@ function Prompt({ question }: { question: Question }) {
               </span>
             ))}
           </h2>
-          <p className="mt-4 text-sm text-ink/70">
-            Starts with{' '}
-            <span className="font-medium text-ink">{firstLetters(question.answer)}</span>
-          </p>
         </>
       )
 
@@ -395,9 +435,47 @@ function Prompt({ question }: { question: Question }) {
         </>
       )
 
+    case 'type-term': {
+      const split = keyWordsOf(word)
+      if (!split) return <h2 className={promptStyle}>{word.meaning}</h2>
+      // A phrase with key words: its meaning, and the phrase with only the key words left out.
+      return (
+        <>
+          <h2 className={promptStyle}>{word.meaning}</h2>
+          <p className="mt-4 text-xl leading-snug wrap-anywhere md:text-2xl">
+            {split.before}
+            <span className="mx-1 inline-block w-16 border-b-2 border-current align-baseline">
+              <span className="sr-only">gap</span>
+            </span>
+            {split.after}
+          </p>
+        </>
+      )
+    }
+
     default:
       return <h2 className={promptStyle}>{word.meaning}</h2>
   }
+}
+
+/** How many words `text` has. */
+function wordCount(text: string): number {
+  return text.trim().split(/\s+/u).filter(Boolean).length
+}
+
+/**
+ * A word's term with its key words, when it has some, in bold: the part its gaps ask for.
+ */
+export function TermWithKeyWords({ word }: { word: Word }) {
+  const split = keyWordsOf(word)
+  if (!split) return <>{word.term}</>
+  return (
+    <>
+      {split.before}
+      <strong className="font-semibold text-grape">{split.focus}</strong>
+      {split.after}
+    </>
+  )
 }
 
 /**
@@ -538,11 +616,27 @@ interface TypedAnswerProps {
   correct: boolean
   placeholder: string
   onAnswer: (text: string) => void
+  /** Shows a little more of the answer. Left out, there is no "Hint" button. */
+  onHint?: () => void
+  /** False when the hint shows all it ever will. */
+  moreHints?: boolean
 }
 
-/** The box the word is typed into, with "Check" and, for a word that will not come, "I don't know". */
-function TypedAnswer({ focusOnMount, given, correct, placeholder, onAnswer }: TypedAnswerProps) {
+/**
+ * The box the word is typed into, with "Check", "Hint" on a gap, and, for a word that will not
+ * come, "I don't know".
+ */
+function TypedAnswer({
+  focusOnMount,
+  given,
+  correct,
+  placeholder,
+  onAnswer,
+  onHint,
+  moreHints = false,
+}: TypedAnswerProps) {
   const [draft, setDraft] = useState('')
+  const box = useRef<HTMLInputElement>(null)
   const answered = given !== null
   const empty = draft.trim() === ''
 
@@ -554,6 +648,7 @@ function TypedAnswer({ focusOnMount, given, correct, placeholder, onAnswer }: Ty
   return (
     <form onSubmit={check} className="flex flex-wrap items-center gap-3">
       <input
+        ref={box}
         type="text"
         aria-label="Your answer"
         placeholder={placeholder}
@@ -573,6 +668,16 @@ function TypedAnswer({ focusOnMount, given, correct, placeholder, onAnswer }: Ty
           <button type="submit" disabled={empty} className={`${primaryButton} min-h-11`}>
             Check
           </button>
+          {onHint && (
+            <HintButton
+              disabled={!moreHints}
+              onHint={() => {
+                onHint()
+                // Back to the box, to type on with the hint in mind.
+                box.current?.focus()
+              }}
+            />
+          )}
           <button type="button" onClick={() => onAnswer('')} className={`${quietButton} min-h-11`}>
             I don’t know
           </button>
