@@ -7,7 +7,7 @@ import type { PartOfSpeech } from './word.rules'
  * One vocabulary entry the user has noted. A row of the `words` table.
  *
  * The API returns this object as it is, so the property names here are the JSON field names:
- * `{ id, term, meaning, example, ipa, partOfSpeech, notes, tags, topicId, createdAt }`.
+ * `{ id, term, meaning, example, ipa, partOfSpeech, notes, focus, tags, topicId, createdAt }`.
  * `userId` is left out of the JSON (see toJSON).
  *
  * The table itself is created by the migration in `database/migrations/`; keep the two in step.
@@ -42,6 +42,15 @@ export class Word {
    */
   @Column({ type: 'varchar', length: 1000, nullable: true })
   notes: string | null
+
+  /**
+   * The key words of the term: the one to three words, side by side, a learner most needs to
+   * remember ("meet" in "meet hygiene standards"). Review gaps ask only for these and leave the
+   * rest of the phrase in the sentence. Written as the term writes them (see word-focus.ts).
+   * Null until the learner or Penny gives them; a gap then asks for the whole term.
+   */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  focus: string | null
 
   /** Lower-case, without the leading `#`. */
   @Column({ type: 'text', array: true, default: () => "'{}'" })

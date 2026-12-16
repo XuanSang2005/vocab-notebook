@@ -50,6 +50,12 @@ const brokenFields: Array<[description: string, field: object, message: string]>
     { notes: 'a'.repeat(1001) },
     'Notes must be at most 1000 characters.',
   ],
+  ['focus is not text', { focus: 5 }, 'Key words must be text.'],
+  [
+    'focus is longer than 80 characters',
+    { focus: 'a'.repeat(81) },
+    'Key words must be at most 80 characters.',
+  ],
   ['partOfSpeech is not text', { partOfSpeech: 3 }, PART_OF_SPEECH_MESSAGE],
   ['partOfSpeech is not in the list', { partOfSpeech: 'gerund' }, PART_OF_SPEECH_MESSAGE],
   ['tags is not a list', { tags: 'noun' }, 'Tags must be a list.'],
@@ -155,6 +161,7 @@ describe('words API', () => {
         ipa: null,
         partOfSpeech: null,
         notes: null,
+        focus: null,
         tags: ['noun'],
         topicId: null,
         createdAt: expect.any(String),
@@ -377,6 +384,109 @@ describe('words API', () => {
     })
   })
 
+  describe('key words (focus)', () => {
+    const phrase = { term: 'meet hygiene standards', meaning: 'đạt tiêu chuẩn vệ sinh' }
+    const FOCUS_MESSAGE =
+      'Key words must be one to three words of the term, side by side (for example "meet" in "meet hygiene standards").'
+
+    it('stores the key words as the term writes them', async () => {
+      const word = await createWord({ ...phrase, focus: '  MEET ' })
+
+      expect(word.focus).toBe('meet')
+      const stored = await request(app.getHttpServer()).get(`/words/${word.id}`)
+      expect(stored.body.focus).toBe('meet')
+    })
+
+    it.each([
+      ['left out', undefined],
+      ['null', null],
+      ['empty', '  '],
+    ])('stores none when they are %s', async (_description, focus) => {
+      const word = await createWord({ ...phrase, focus })
+
+      expect(word.focus).toBeNull()
+    })
+
+    it.each([
+      ['not in the term', 'reach'],
+      ['not side by side', 'meet standards'],
+      ['part of a word', 'mee'],
+    ])('turns away key words that are %s', async (_description, focus) => {
+      const response = await request(app.getHttpServer())
+        .post('/words')
+        .send({ ...phrase, focus })
+
+      expect(response.status).toBe(400)
+      expect(response.body.message).toEqual([FOCUS_MESSAGE])
+    })
+
+    it('checks the key words of each word of an import against its own term', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/words/import')
+        .send({
+          words: [
+            { ...phrase, focus: 'meet' },
+            { term: 'a clear career path', meaning: 'lộ trình rõ ràng', focus: 'meet' },
+          ],
+        })
+
+      expect(response.status).toBe(400)
+      expect(response.body.message).toEqual([`words.1.${FOCUS_MESSAGE}`])
+    })
+
+    it('changes the key words, checked against the word’s term', async () => {
+      const word = await createWord(phrase)
+
+      const changed = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ focus: 'Hygiene Standards' })
+      expect(changed.status).toBe(200)
+      expect(changed.body.focus).toBe('hygiene standards')
+
+      const refused = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ focus: 'reach' })
+      expect(refused.status).toBe(400)
+      expect(refused.body.message).toEqual([FOCUS_MESSAGE])
+    })
+
+    it('checks key words sent with a new term against the new term', async () => {
+      const word = await createWord(phrase)
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ term: 'reach a goal', focus: 'reach' })
+
+      expect(response.status).toBe(200)
+      expect(response.body.focus).toBe('reach')
+    })
+
+    it('keeps the key words when the term changes around them, and drops them when it does not', async () => {
+      const word = await createWord({ ...phrase, focus: 'meet' })
+
+      const kept = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ term: 'meet safety standards' })
+      expect(kept.body.focus).toBe('meet')
+
+      const dropped = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ term: 'reach safety standards' })
+      expect(dropped.status).toBe(200)
+      expect(dropped.body.focus).toBeNull()
+    })
+
+    it('removes the key words when they are sent as null', async () => {
+      const word = await createWord({ ...phrase, focus: 'meet' })
+
+      const response = await request(app.getHttpServer())
+        .patch(`/words/${word.id}`)
+        .send({ focus: null })
+
+      expect(response.body.focus).toBeNull()
+    })
+  })
+
   describe('PATCH /words/:id', () => {
     it('changes only the fields that were sent', async () => {
       const word = await createWord()
@@ -430,6 +540,7 @@ describe('words API', () => {
         ipa: '/əˈfem.ɚ.əl/',
         partOfSpeech: 'adjective',
         notes: 'Opposite: permanent.',
+        focus: null,
         tags: ['adjective', 'c1'],
         topicId,
         createdAt: word.createdAt,

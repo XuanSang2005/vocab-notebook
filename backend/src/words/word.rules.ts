@@ -14,6 +14,8 @@ export const WORD_LIMITS = {
   ipaMax: 80,
   /** The user's own notes on the word; may run over several lines. */
   notesMax: 1000,
+  /** The key words of the term (see word-focus.ts): never longer than the term. */
+  focusMax: 80,
   /** The most words one import (POST /api/words/import) may hold. */
   importMax: 500,
 }
@@ -104,6 +106,11 @@ export const WORD_MESSAGES = {
 
   notesNotText: 'Notes must be text.',
   notesTooLong: `Notes must be at most ${WORD_LIMITS.notesMax} characters.`,
+
+  focusNotText: 'Key words must be text.',
+  focusTooLong: `Key words must be at most ${WORD_LIMITS.focusMax} characters.`,
+  focusNotInTerm:
+    'Key words must be one to three words of the term, side by side (for example "meet" in "meet hygiene standards").',
 
   partOfSpeechUnknown: `Part of speech must be one of: ${PARTS_OF_SPEECH.join(', ')}.`,
 
