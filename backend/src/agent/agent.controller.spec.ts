@@ -438,6 +438,30 @@ describe('the agent routes', () => {
       expect(response.body).not.toHaveProperty('alternatives')
     })
 
+    it('suggests the key words of a phrase when they are words of the term', async () => {
+      create.mockResolvedValue(
+        answer(JSON.stringify({ ...giveUp, meaningVi: 'đạt chuẩn', focus: 'Meet' })),
+      )
+
+      const response = await fill({ term: 'meet hygiene standards' })
+
+      expect(response.body.focus).toBe('meet')
+      expect(create.mock.calls[0][0].output_config.format.schema.required).toContain('focus')
+    })
+
+    it.each([
+      ['not words of the term', 'meet hygiene standards', 'reach'],
+      ['for a single word', 'serendipity', 'serendipity'],
+      ['empty', 'give up', ''],
+    ])('leaves out key words that are %s', async (_description, term, focus) => {
+      create.mockResolvedValue(answer(JSON.stringify({ ...giveUp, focus })))
+
+      const response = await fill({ term })
+
+      expect(response.status).toBe(200)
+      expect(response.body).not.toHaveProperty('focus')
+    })
+
     it('answers 422 when the AI judges the term not to be English', async () => {
       create.mockResolvedValue(
         answer(

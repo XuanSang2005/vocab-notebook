@@ -122,6 +122,22 @@ export class WordsService {
     return this.words.save(word)
   }
 
+  /**
+   * Gives a word the key words `focus` (Penny's pick), unless it has some already: the learner
+   * may have written their own meanwhile, and theirs win. True when they were saved; false for
+   * a word the user does not have, or key words that are not words of its term (see
+   * `focusInTerm`).
+   */
+  async setFocusIfNone(userId: string, id: string, focus: string): Promise<boolean> {
+    const word = await this.words.findOneBy({ id, userId })
+    if (!word || word.focus) return false
+    const found = focusInTerm(word.term, focus)
+    if (found === null) return false
+    word.focus = found
+    await this.words.save(word)
+    return true
+  }
+
   /** Deletes a word. Throws NotFoundException (404) for an unknown id. */
   async remove(userId: string, id: string): Promise<void> {
     const word = await this.findOne(userId, id)
@@ -160,7 +176,7 @@ export class WordsService {
     term: string,
     sent: string | null | undefined,
   ): string | null {
-    if (sent === undefined) return current === null ? null : focusInTerm(term, current)
+    if (sent === undefined) return current ? focusInTerm(term, current) : null
     if (sent === null) return null
     const focus = focusInTerm(term, sent)
     // The message is in a list, as the ValidationPipe sends its messages (400 for a bad field).

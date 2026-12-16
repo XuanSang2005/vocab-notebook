@@ -2,6 +2,7 @@ import type { Topic } from '../topics/topic.entity'
 import type { Word } from '../words/word.entity'
 import { PARTS_OF_SPEECH } from '../words/word.rules'
 import { AGENT_LIMITS } from './agent.rules'
+import { FOCUS_GUIDE } from './focus.prompt'
 
 /**
  * Who Penny is and how she answers in the chat window. The learner's notebook is added
@@ -94,6 +95,7 @@ Otherwise set "isEnglish" to true and fill in:
 - "ipa": how the term is said in IPA, General American, between slashes, with stress marks, for example "/ˈæp.əl/". For a phrase, write the whole phrase.
 - "partOfSpeech": the part of speech of the term in that sense, one of the allowed values. Use "phrasal-verb" for a verb with a particle (give up), "idiom" for a fixed expression whose meaning is not the sum of its words, "phrase" for other multi-word expressions.
 - "alternatives": up to three other common meanings of the term, each a short Vietnamese gloss, most common first. Leave the list empty when the term has only one common meaning. Never repeat "meaningVi".
+- "focus": for a term of more than one word, its key words: ${FOCUS_GUIDE} Leave it empty ("") for a single word.
 
 If the learner's own meaning is given, keep to that sense even if it is not the most common one, and use the part of speech and example they gave as further hints. If what they wrote is in Vietnamese, you may reuse their wording when it is already good. If nothing is given, choose the most common sense.
 
@@ -111,8 +113,9 @@ export const FILL_FORMAT = {
       ipa: { type: 'string' },
       partOfSpeech: { type: 'string', enum: [...PARTS_OF_SPEECH] },
       alternatives: { type: 'array', items: { type: 'string' } },
+      focus: { type: 'string' },
     },
-    required: ['isEnglish', 'meaningVi', 'example', 'ipa', 'partOfSpeech', 'alternatives'],
+    required: ['isEnglish', 'meaningVi', 'example', 'ipa', 'partOfSpeech', 'alternatives', 'focus'],
     additionalProperties: false,
   },
 }

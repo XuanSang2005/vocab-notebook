@@ -31,6 +31,7 @@ import {
   type WordIssue,
 } from './agent.rules'
 import { AI_CLIENT } from './ai-client'
+import { isPhrase, usableFocus } from './focus.rules'
 import {
   describeMemoryAidRequest,
   MEMORY_AID_FORMAT,
@@ -179,7 +180,7 @@ export class AgentService {
     }
     const fill =
       response.stop_reason === 'end_turn'
-        ? readFill(textOf(response), context?.partOfSpeech ?? null)
+        ? readFill(textOf(response), term, context?.partOfSpeech ?? null)
         : null
     if (fill === null) {
       this.logger.warn(`The AI gave an unusable fill-in answer (stop: ${response.stop_reason}).`)
@@ -377,12 +378,14 @@ function clamp(text: string, max: number): string {
 
 /**
  * Reads the fill-in answer. The API enforces its shape, but the content is still the model's:
- * text is trimmed and cut to the limits of a word, small slips are repaired, and an answer
+ * text is trimmed and cut to the limits of a word, small slips are repaired, key words that are
+ * not words of `term` are dropped, and an answer
  * without a meaning or an example is not usable (null). 'not-english' when the AI judged the
  * term not to be English.
  */
 function readFill(
   json: string,
+  term: string,
   hintedPartOfSpeech: PartOfSpeech | null,
 ): WordFill | 'not-english' | null {
   let parsed: Partial<Record<keyof WordFill | 'isEnglish', unknown>> | null
@@ -416,11 +419,15 @@ function readFill(
     if (alternatives.length === FILL_LIMITS.alternativesMax) break
   }
 
+  // Key words only for a phrase, and only words of it (see focus.rules.ts).
+  const focus = isPhrase(term) ? usableFocus(term, parsed.focus) : null
+
   return {
     meaningVi,
     example,
     ipa,
     partOfSpeech,
     ...(alternatives.length > 0 ? { alternatives } : {}),
+    ...(focus ? { focus } : {}),
   }
 }
