@@ -1,6 +1,7 @@
 import type { WrittenKind, WrittenQuestion } from '../../api/agent.ts'
 import { isSpeechSupported } from '../../hooks/useSpeech.ts'
 import type { Word } from '../../types/word.ts'
+import { blankKeyWords, gapAnswer, gradeGap } from './focus.ts'
 import { gradeTyped, type TypedGrade } from './spelling.ts'
 
 /** Returns a number from 0 up to, not including, 1. `Math.random` unless a test passes its own. */
@@ -70,8 +71,12 @@ export type Question =
   | { kind: 'type-term' | 'listen-type'; word: Word }
   /** `letters` is the term in lower case with the letters of each of its words mixed up. */
   | { kind: 'unscramble'; word: Word; letters: string }
-  /** `parts` is the example cut at each place the term stood: a blank goes between them. */
-  | { kind: 'fill-blank'; word: Word; parts: string[] }
+  /**
+   * `parts` is the example cut at each place the term stood: a blank goes between them.
+   * `answer` is what the blank holds when it is only the word's key words (see focus.ts), as
+   * the example writes them; left out, the blank holds the whole term.
+   */
+  | { kind: 'fill-blank'; word: Word; parts: string[]; answer?: string }
   /** `options` holds `word` and a few others, in the order to show them. */
   | { kind: 'choose-meaning' | 'choose-term'; word: Word; options: Word[] }
   /** `shown` is the word whose meaning is on screen: `word` itself when the pair is true. */
@@ -197,6 +202,9 @@ export function makeQuestion(
     }
 
     case 'fill-blank': {
+      // Only the key words, when the word has some and the example shows them.
+      const keyWords = blankKeyWords(word.example, word)
+      if (keyWords) return { kind, word, ...keyWords }
       const parts = blankOut(word.example, word.term)
       return parts === null ? null : { kind, word, parts }
     }
@@ -283,8 +291,13 @@ export function grade(question: Question, response: Response, pool: Word[] = [])
       return response === question.word.id ? 'exact' : 'wrong'
     case 'pick-usage':
       return response === String(question.answer) ? 'exact' : 'wrong'
+    // The gaps: the words the gap holds (the key words, or the whole term), as it uses them.
     case 'context-blank':
-      return typeof response === 'string' ? gradeInContext(question, response, pool) : 'wrong'
+    case 'fill-blank':
+    case 'type-term':
+      return typeof response === 'string'
+        ? gradeGap(response, question.word, gapAnswer(question)!, pool)
+        : 'wrong'
     // Penny grades these (see SentenceCard), and a pending question cannot be answered.
     case 'translate':
     case 'write-sentence':
@@ -293,22 +306,6 @@ export function grade(question: Question, response: Response, pool: Word[] = [])
     default:
       return typeof response === 'string' ? gradeTyped(response, question.word, pool) : 'wrong'
   }
-}
-
-/**
- * A typed answer to a `context-blank` question: right when it is the word as the sentence
- * uses it ("kept up with"). The word in another form ("keep up with" where the sentence needs
- * "kept up with") is right but for a slip, like a spelling mistake.
- */
-function gradeInContext(
-  question: Extract<Question, { kind: 'context-blank' }>,
-  response: string,
-  pool: Word[],
-): TypedGrade {
-  const { word, answer } = question
-  const inSentence = gradeTyped(response, { ...word, term: answer }, pool)
-  if (inSentence !== 'wrong') return inSentence
-  return gradeTyped(response, word, pool) === 'wrong' ? 'wrong' : 'close'
 }
 
 /** A question Penny wrote, about `word`, ready to ask. */

@@ -38,6 +38,12 @@ export interface Word {
    * several lines. Null when not given. Optional for the same reason as `ipa`.
    */
   notes?: string | null
+  /**
+   * The key words of the term (see focus.ts): the one to three words, side by side, that
+   * review gaps ask for ("meet" in "meet hygiene standards"). Null until the learner or Penny
+   * gives them. Optional for the same reason as `ipa`.
+   */
+  focus?: string | null
   /** Lower-case, without the leading `#`. */
   tags: string[]
   /** The topic this word belongs to, or null when it has not been put in one. */
@@ -59,6 +65,8 @@ export interface WordInput {
   partOfSpeech?: PartOfSpeech | null
   /** Same as `ipa`: left out keeps what the word has; null or empty removes the notes. */
   notes?: string | null
+  /** Same as `ipa`: left out keeps what the word has; null or empty removes the key words. */
+  focus?: string | null
   tags: string[]
   topicId: string | null
 }
@@ -72,6 +80,7 @@ export const WORD_LIMITS = {
   tagMax: 24,
   ipaMax: 80,
   notesMax: 1000,
+  focusMax: 80,
   /** A tag is lower-case letters and digits, with single hyphens between them. */
   tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
 }

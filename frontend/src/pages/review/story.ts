@@ -1,7 +1,8 @@
 import { writeStory, type Story } from '../../api/story.ts'
 import type { DueItem } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
-import { gradeTyped, type TypedGrade } from './spelling.ts'
+import { gradeGap } from './focus.ts'
+import type { TypedGrade } from './spelling.ts'
 
 /**
  * Review with a short story (see StoryReviewPage): which words go in, and how a gap is marked.
@@ -50,9 +51,10 @@ export function pickStoryWords(due: readonly DueItem[]): Word[] | null {
 
 /**
  * How a typed answer to one gap compares with the word as the passage uses it (`answer`, for
- * example "affected"). The word in another form ("affect") counts as right but for a slip,
- * like a spelling mistake: the word is known, the grammar slipped. `pool` is every word of
- * the notebook, so another of them is never taken for a slip (see `gradeTyped`).
+ * example "affected", or only the key words of a phrase, "met"). The word in another form
+ * ("affect") counts as right but for a slip, like a spelling mistake: the word is known, the
+ * grammar slipped; the whole phrase typed around the gap's words counts as right. `pool` is
+ * every word of the notebook, so another of them is never taken for a slip (see `gradeGap`).
  */
 export function gradeBlank(
   response: string,
@@ -60,9 +62,7 @@ export function gradeBlank(
   answer: string,
   pool: readonly Word[] = [],
 ): TypedGrade {
-  const inPassage = gradeTyped(response, { ...word, term: answer }, pool)
-  if (inPassage !== 'wrong') return inPassage
-  return gradeTyped(response, word, pool) === 'wrong' ? 'wrong' : 'close'
+  return gradeGap(response, word, answer, pool)
 }
 
 /** One gap of the passage, with its word. */

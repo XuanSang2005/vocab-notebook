@@ -332,3 +332,65 @@ describe('Penny’s kinds of question', () => {
     expect(retryQuestion(question, POOL, last, KINDS).kind).toBe('choose-meaning')
   })
 })
+
+describe('questions about a phrase with key words', () => {
+  const MEET: Word = {
+    ...word(
+      'meet hygiene standards',
+      'Đạt tiêu chuẩn vệ sinh.',
+      'Every kitchen must meet hygiene standards.',
+    ),
+    focus: 'meet',
+  }
+
+  it('leaves only the key words out of the example', () => {
+    expect(makeQuestion(MEET, 'fill-blank', POOL)).toEqual({
+      kind: 'fill-blank',
+      word: MEET,
+      parts: ['Every kitchen must ', ' hygiene standards.'],
+      answer: 'meet',
+    })
+  })
+
+  it('leaves the whole term out of an example that shows it but not the key words alone', () => {
+    const phrase = { ...MEET, focus: null }
+    expect(makeQuestion(phrase, 'fill-blank', POOL)).toEqual({
+      kind: 'fill-blank',
+      word: phrase,
+      parts: ['Every kitchen must ', '.'],
+    })
+  })
+
+  it('grades the gaps against the key words, and the whole phrase as right too', () => {
+    for (const kind of ['fill-blank', 'type-term'] as const) {
+      const question = makeQuestion(MEET, kind, POOL)!
+      expect(grade(question, 'Meet')).toBe('exact')
+      expect(grade(question, 'meet hygiene standards')).toBe('exact')
+      expect(grade(question, 'meat')).toBe('close')
+      expect(grade(question, 'reach')).toBe('wrong')
+    }
+  })
+
+  it('still grades a fill-blank question made before key words against the whole term', () => {
+    const question = {
+      kind: 'fill-blank' as const,
+      word: MEET,
+      parts: ['Every kitchen must ', '.'],
+    }
+    expect(grade(question, 'meet hygiene standards')).toBe('exact')
+    expect(grade(question, 'meet')).toBe('close')
+  })
+
+  it('grades Penny’s gap against the key words as her sentence uses them', () => {
+    const question = {
+      kind: 'context-blank' as const,
+      word: MEET,
+      parts: ['The café failed to ', ' hygiene standards.'],
+      answer: 'met',
+    }
+    expect(grade(question, 'met')).toBe('exact')
+    expect(grade(question, 'met hygiene standards')).toBe('exact')
+    expect(grade(question, 'meet')).toBe('close')
+    expect(grade(question, 'reached')).toBe('wrong')
+  })
+})
