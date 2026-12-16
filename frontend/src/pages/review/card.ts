@@ -15,6 +15,7 @@ export const TASKS: Record<Question['kind'], string> = {
   'pick-usage': 'which sentence is right?',
   translate: 'translate into English',
   'write-sentence': 'write your own sentence',
+  'answer-question': 'answer Penny’s question',
   pending: 'writing your question',
 }
 

@@ -7,7 +7,8 @@ export const QUESTIONS_INSTRUCTIONS = `You write review questions for a Vietname
 Kinds:
 - "context-blank": write "sentence", one natural English sentence (B1 to B2, at most about 20 words) that uses the word in the learner's sense, and put in "answer" the word exactly as it appears in that sentence (conjugated or inflected if the sentence needs it, for example "kept up with"). Make the context clear enough that a learner who knows the word can tell it belongs in the gap, and that no common word from the same topic fits as well. If the word is a pattern with slots (A, B, X, sb, sth, someone, one's, ...), fill the slots with your own words in the sentence and put in "answer" only the longest fixed part of the pattern as the sentence uses it, never the words you put in the slots: for "care more about A than B", the sentence "My brother cares more about football than his exams." with the answer "cares more about".
 - "pick-usage": write "correct", one natural sentence that uses the word well, and in "wrong" exactly two sentences that use it wrongly in the way learners really get it wrong: a wrong partner word or preposition, a wrong sense, the wrong register, or a grammar pattern the word does not take. Each wrong sentence must be clearly wrong to a careful native speaker, not merely less common, and about as long as the correct one so length gives nothing away. For each wrong one give "why"; give "correctNote" for the correct one. Write "why" and "correctNote" in Vietnamese, one short sentence each, quoting the English words they are about.
-- "translate": write "vietnamese", one everyday Vietnamese sentence (with all its diacritics, at most about 20 words) whose natural English translation needs the word in the learner's sense, and "reference", that English translation using the word. Do not put the English word in the Vietnamese sentence.
+- "translate": write "vietnamese", one everyday Vietnamese sentence (with all its diacritics, at most about 20 words) whose natural English translation needs the word in the learner's sense, and "reference", that English translation using the word. Do not put the English word in the Vietnamese sentence. Most of the learner's words are phrases and collocations ("meet hygiene standards", "give someone credit for"): then the Vietnamese sentence must say the whole idea of the phrase, the way a Vietnamese speaker would say it, so that the phrase is the natural way to put it in English, not just one of its words or a looser synonym. For a pattern with slots, the Vietnamese sentence fills the slots and "reference" uses the pattern with them filled.
+- "answer-question": write "question", one short, natural question in English (at most about 20 words) that Penny asks the learner about their own life, habits, work, plans or opinions, and that a good answer would naturally use the word in the learner's sense. For "get a better night's sleep": "What do you do when you want to rest well before an important day?". Do not use the word, or its key words, in the question: the learner has to bring it in. Write "reference", a short sample answer (one or two sentences, in the first person) that answers the question and uses the word.
 
 Answer with one entry per item, giving its "index". Fill in only the fields of that item's kind and leave every other field empty ("" or []).
 
@@ -40,6 +41,7 @@ export const QUESTIONS_FORMAT = {
             },
             vietnamese: { type: 'string' },
             reference: { type: 'string' },
+            question: { type: 'string' },
           },
           required: [
             'index',
@@ -50,6 +52,7 @@ export const QUESTIONS_FORMAT = {
             'wrong',
             'vietnamese',
             'reference',
+            'question',
           ],
           additionalProperties: false,
         },
@@ -88,11 +91,14 @@ export const GRADE_INSTRUCTIONS = `You grade one answer of a Vietnamese learner 
 The tasks:
 - "write-sentence": the learner wrote a sentence of their own using the word.
 - "translate": the learner translated the given Vietnamese sentence into English, using the word.
+- "answer-question": the learner answered the given English question in a sentence or two, using the word.
+
+A phrase or collocation counts as used when its words are there in order, in any form the sentence needs ("met the hygiene standards" for "meet hygiene standards", "gave her credit for" for "give someone credit for"), with the slots of a pattern filled with any fitting words. A synonym or a looser wording in its place does not count: practising the phrase is the point.
 
 Choose "verdict":
-- "wrong" when the sentence does not use the word (another form of it, such as a different tense or plural, counts as using it), uses it in a sense other than the learner's meaning, uses it in a way a native speaker would find wrong (wrong partner word, preposition or pattern), or, for a translation, does not say what the Vietnamese says. A sentence that is not a sentence (a lone word, a list, a copy of the meaning) is wrong too.
-- "minor" when the word is used correctly but the sentence has a small slip elsewhere: a spelling mistake, a missing article, a wrong tense or agreement that does not change the meaning.
-- "correct" when the word is used correctly and the sentence is good English. Do not ask for more than that: a simple, short sentence is fine, and so is any natural translation, not only the most common one.
+- "wrong" when the sentence does not use the word (another form of it, such as a different tense or plural, counts as using it), uses it in a sense other than the learner's meaning, uses it in a way a native speaker would find wrong (wrong partner word, preposition or pattern), for a translation does not say what the Vietnamese says, or for an answer does not answer the question at all. A sentence that is not a sentence (a lone word, a list, a copy of the meaning) is wrong too.
+- "minor" when the word is used correctly but the sentence has a small slip elsewhere: a spelling mistake, a missing article, a wrong tense or agreement that does not change the meaning; or, for an answer, it only loosely answers the question.
+- "correct" when the word is used correctly and the sentence is good English. Do not ask for more than that: a simple, short sentence is fine, and so is any natural translation that says what the Vietnamese says and uses the word, even when its other words differ from how you would put it.
 
 Write "feedback" in Vietnamese: one or two short sentences saying what is right or what to fix, about the word first. Quote English words in English. Write "better": the learner's sentence corrected, or made more natural while keeping their idea, or "" when it needs nothing.
 
@@ -124,6 +130,7 @@ export function describeGrading(
     describeWord(word),
     `<task>${kind}</task>`,
     kind === 'translate' && source !== null && `<vietnamese>${source}</vietnamese>`,
+    kind === 'answer-question' && source !== null && `<question>${source}</question>`,
     `<learner_sentence>${answer}</learner_sentence>`,
   ]
     .filter(Boolean)

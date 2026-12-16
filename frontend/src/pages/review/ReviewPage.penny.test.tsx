@@ -318,6 +318,57 @@ describe('ReviewPage with Penny', () => {
     expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
   })
 
+  it('has Penny ask a question to answer with a learned word, and grade the answer', async () => {
+    const user = userEvent.setup()
+    write.mockResolvedValue([
+      {
+        wordId: 'k1',
+        kind: 'answer-question',
+        question: 'How do you stay informed about new gadgets?',
+        sample: 'I follow a few tech blogs to keep up with new gadgets.',
+      },
+    ])
+    prepare([{ word: KEEP_UP, kind: 'answer-question' }])
+    await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(1))
+    await Promise.resolve()
+    listDue.mockResolvedValue([at('review', KEEP_UP)])
+    grade.mockResolvedValue({
+      verdict: 'minor',
+      feedback: 'Dùng đúng "keep up with", nhưng thiếu "the".',
+      better: 'I watch videos to keep up with the latest phones.',
+    })
+
+    renderReview()
+    expect(await screen.findByText('answer Penny’s question')).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'How do you stay informed about new gadgets?' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('keep up with')).toBeInTheDocument()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Your answer' }),
+      'I watch videos to keep up with latest phones.{Enter}',
+    )
+
+    expect(await screen.findByText('Almost! One small slip:')).toBeInTheDocument()
+    expect(screen.getByText('One way to answer:')).toBeInTheDocument()
+    expect(grade).toHaveBeenCalledWith({
+      wordId: 'k1',
+      kind: 'answer-question',
+      answer: 'I watch videos to keep up with latest phones.',
+      source: 'How do you stay informed about new gadgets?',
+    })
+
+    await user.click(screen.getByRole('button', { name: 'See the result' }))
+    await waitFor(() => expect(sentAnswers()).toHaveLength(1))
+    // Right but for a slip: counted like a typo, so the word comes back a little sooner.
+    expect(sentAnswers()[0]).toMatchObject({
+      wordId: 'k1',
+      kind: 'answer-question',
+      correct: true,
+      typo: true,
+    })
+  })
+
   it('lets the learner judge the sentence when Penny cannot grade it', async () => {
     const user = userEvent.setup()
     listDue.mockResolvedValue([at('review', HOOD), at('review', KEEP_UP)])

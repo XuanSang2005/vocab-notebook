@@ -98,9 +98,10 @@ export function fillWord(term: string, context?: FillWordContext): Promise<WordF
 
 /**
  * The review questions Penny writes beforehand: a new sentence with the word left out, three
- * sentences to pick the good one from, and a Vietnamese sentence to translate.
+ * sentences to pick the good one from, a Vietnamese sentence to translate, and a question to
+ * answer with the word.
  */
-export type WrittenKind = 'context-blank' | 'pick-usage' | 'translate'
+export type WrittenKind = 'context-blank' | 'pick-usage' | 'translate' | 'answer-question'
 
 /** One question Penny wrote, as POST /api/agent/practice-questions sends it. */
 export type WrittenQuestion =
@@ -128,6 +129,14 @@ export type WrittenQuestion =
       /** A good translation that uses the word, shown once the learner has answered. */
       reference: string
     }
+  | {
+      wordId: string
+      kind: 'answer-question'
+      /** The question to answer, in English. It does not give the word away. */
+      question: string
+      /** A short answer that uses the word, shown once the learner has answered. */
+      sample: string
+    }
 
 /** How long writing a few questions may take before the review asks other kinds instead. */
 const QUESTIONS_TIMEOUT = 30_000
@@ -147,7 +156,7 @@ export async function practiceQuestions(
 }
 
 /** The kinds of question where the learner writes a sentence and Penny grades it. */
-export type GradedKind = 'translate' | 'write-sentence'
+export type GradedKind = 'translate' | 'write-sentence' | 'answer-question'
 
 /** How Penny judged a sentence: right, right but for a small slip, or wrong. */
 export interface SentenceGrade {
@@ -163,7 +172,8 @@ const GRADE_TIMEOUT = 25_000
 
 /**
  * Asks Penny to grade a sentence the learner wrote with one of their words. `source` is the
- * Vietnamese sentence of a translation. Rejects with an `ApiError` when it cannot answer.
+ * Vietnamese sentence of a translation, or the question an answer answers. Rejects with an
+ * `ApiError` when it cannot answer.
  */
 export function gradeSentence(input: {
   wordId: string
