@@ -77,7 +77,16 @@ export function toAnkiFile(words: Word[], decks: AnkiDecks): string {
 }
 
 /** The columns of the CSV export, named as the importer reads them. */
-export const CSV_COLUMNS = ['term', 'meaning', 'example', 'ipa', 'partOfSpeech', 'tags', 'notes']
+export const CSV_COLUMNS = [
+  'term',
+  'meaning',
+  'example',
+  'ipa',
+  'partOfSpeech',
+  'tags',
+  'notes',
+  'focus',
+]
 
 /**
  * The words as a CSV file (RFC 4180) with a header row. It starts with a byte order mark so
@@ -92,6 +101,7 @@ export function toCsvFile(words: Word[]): string {
     word.partOfSpeech ?? '',
     word.tags.join(' '),
     word.notes ?? '',
+    word.focus ?? '',
   ])
   return `﻿${formatDelimited([CSV_COLUMNS, ...rows], ',')}\r\n`
 }

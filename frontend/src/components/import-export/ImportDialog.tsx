@@ -179,7 +179,7 @@ function ImportForm({ defaultTopicId, onClose }: ImportFormProps) {
           From Quizlet: open the set, choose Export, and copy the text (term and definition
           separated by a tab, comma or semicolon; one card per line). From a spreadsheet: save as
           CSV with a header row naming the columns: term, meaning, example, ipa, partOfSpeech, tags,
-          notes.
+          notes, focus (the key words of a phrase).
         </p>
         {fileError && <p className={`${errorText} mt-1 text-xs!`}>{fileError}</p>}
       </div>

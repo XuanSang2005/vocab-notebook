@@ -109,7 +109,7 @@ function ExportChoices({ scope, onClose }: { scope: ExportScope; onClose: () => 
       />
       <ExportChoice
         title="As CSV"
-        description="For a spreadsheet, or to import here again: one row per word, with the columns term, meaning, example, ipa, partOfSpeech, tags and notes."
+        description="For a spreadsheet, or to import here again: one row per word, with the columns term, meaning, example, ipa, partOfSpeech, tags, notes and focus (the key words of a phrase)."
         button="Download CSV"
         disabled={empty}
         onDownload={() => downloadText(`${baseName}.csv`, toCsvFile(words), 'text/csv')}

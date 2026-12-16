@@ -122,6 +122,19 @@ describe('readImport, with a header row', () => {
     })
   })
 
+  it('reads key words, as the term writes them, and leaves out those not in the term', () => {
+    const parsed = readImport(
+      'term,meaning,key words\nmeet hygiene standards,đạt chuẩn,Meet\na clear career path,rõ ràng,reach',
+    )
+
+    expect(parsed.rows[0]!.word.focus).toBe('meet')
+    expect(parsed.rows[1]!.word).not.toHaveProperty('focus')
+    expect(parsed.rows[1]!.warnings).toEqual([
+      'The key words “reach” are not words of the term: left out.',
+    ])
+    expect(parsed.rows[1]!.problems).toEqual([])
+  })
+
   it('lists the columns it does not know and leaves them out', () => {
     const parsed = readImport('term\tmeaning\tlevel\napple\tquả táo\tA1')
 
