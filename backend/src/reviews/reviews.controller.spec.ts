@@ -117,6 +117,16 @@ describe('ratingFor (how a quiz answer becomes an FSRS rating)', () => {
       Rating.Good,
     ],
     [
+      'right story gap typed in 3 s is Easy (the time spent in that gap only)',
+      { correct: true, kind: 'story-blank', ms: 3000 },
+      Rating.Easy,
+    ],
+    [
+      'right story gap with a spelling slip is Hard',
+      { correct: true, kind: 'story-blank', ms: 3000, typo: true },
+      Rating.Hard,
+    ],
+    [
       'right written sentence is Good, even a fast one',
       { correct: true, kind: 'write-sentence', ms: 2000 },
       Rating.Good,

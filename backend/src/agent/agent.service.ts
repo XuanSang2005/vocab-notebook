@@ -31,10 +31,17 @@ import {
   type WordIssue,
 } from './agent.rules'
 import { AI_CLIENT } from './ai-client'
+import {
+  describeMemoryAidRequest,
+  MEMORY_AID_FORMAT,
+  MEMORY_AID_INSTRUCTIONS,
+} from './memory-aid.prompt'
+import { MEMORY_AID_MESSAGES, type MemoryAid, readMemoryAid } from './memory-aid.rules'
 import type { ChatMessageDto } from './dto/chat.dto'
 import type { CheckWordDto } from './dto/check-word.dto'
 import type { FillWordDto } from './dto/fill-word.dto'
 import type { GradeSentenceDto } from './dto/grade-sentence.dto'
+import type { MemoryAidDto } from './dto/memory-aid.dto'
 import type { PracticeItemDto } from './dto/practice-questions.dto'
 import {
   describeGrading,
@@ -56,7 +63,7 @@ import {
  * The model behind Penny: Claude Haiku, the fast and inexpensive one, which suits short
  * chat answers and proof-reading. Change this one line to use a different model.
  */
-const MODEL = 'claude-haiku-5-5'
+export const MODEL = 'claude-haiku-5-5'
 
 /** What Penny says when the AI declines to answer a message. */
 const DECLINED = 'I cannot help with that one. Ask me about a word instead.'
@@ -180,6 +187,42 @@ export class AgentService {
     }
     if (fill === 'not-english') throw new UnprocessableEntityException(FILL_MESSAGES.notAWord)
     return fill
+  }
+
+  /**
+   * A memory trick, the word's real parts and common collocations for a word, for the learner
+   * to pick from and add to the notes. Keeps to the sense of `meaning` when it is given.
+   *
+   * Throws UnprocessableEntityException (422) when the term is not an English word or phrase
+   * or the AI declines, and BadGatewayException (502) when its answer cannot be used.
+   */
+  async memoryAid(word: MemoryAidDto): Promise<MemoryAid> {
+    if (!looksLikeEnglish(word.term)) {
+      throw new UnprocessableEntityException(MEMORY_AID_MESSAGES.notAWord)
+    }
+
+    const response = await this.ask(() =>
+      this.ai.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        // The learner waits for this one, so keep it quick, like "Fill with Penny".
+        output_config: { effort: 'low', format: MEMORY_AID_FORMAT },
+        system: MEMORY_AID_INSTRUCTIONS,
+        messages: [{ role: 'user', content: describeMemoryAidRequest(word) }],
+      }),
+    )
+
+    if (response.stop_reason === 'refusal') {
+      throw new UnprocessableEntityException(MEMORY_AID_MESSAGES.declined)
+    }
+    const aid =
+      response.stop_reason === 'end_turn' ? readMemoryAid(textOf(response), word.term) : null
+    if (aid === null) {
+      this.logger.warn(`The AI gave an unusable memory aid (stop: ${response.stop_reason}).`)
+      throw new BadGatewayException(MEMORY_AID_MESSAGES.badAnswer)
+    }
+    if (aid === 'not-english') throw new UnprocessableEntityException(MEMORY_AID_MESSAGES.notAWord)
+    return aid
   }
 
   /**

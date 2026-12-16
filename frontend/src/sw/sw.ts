@@ -10,7 +10,10 @@
  * - How each request is answered is decided in routing.ts. The API is never cached.
  * - A new version waits until the page says "SKIP_WAITING" (the "Reload" button of the update
  *   toast), so a page never runs half old and half new.
+ * - Review reminders arrive as push messages from the backend; the worker shows them, and a
+ *   tap brings the app forward on the review page (rules in notifications.ts).
  */
+import { chooseWindow, type OpenPageMessage, readReminder } from './notifications.ts'
 import { chooseStrategy } from './routing.ts'
 
 declare const self: ServiceWorkerGlobalScope
@@ -54,6 +57,43 @@ self.addEventListener('fetch', (event) => {
   else if (strategy === 'precached') event.respondWith(fromCache(event.request, event.request))
   else event.respondWith(keepOnceFetched(event.request))
 })
+
+self.addEventListener('push', (event) => {
+  const reminder = readReminder(event.data, self.location.origin)
+  event.waitUntil(
+    self.registration.showNotification(reminder.title, {
+      body: reminder.body,
+      icon: '/icons/icon-192.png',
+      // No `badge`: Android draws it as a one-colour silhouette, and the full-colour icon on its
+      // square background would show as a plain white square. The browser's own bell is used.
+      // A newer reminder replaces one that is still showing, rather than piling up.
+      tag: 'review-reminder',
+      data: { url: reminder.url },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data as { url?: string } | null)?.url ?? '/app/review'
+  event.waitUntil(openPage(url))
+})
+
+/**
+ * Brings the app forward on `url`: an open window is focused and asked to go there itself
+ * (src/pwa/reminderClicks.ts), so the page changes without a reload; with no window open,
+ * a new one opens on it.
+ */
+async function openPage(url: string): Promise<void> {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  const open = chooseWindow(windows, self.location.origin)
+  if (!open) {
+    await self.clients.openWindow(url)
+    return
+  }
+  await open.focus()
+  open.postMessage({ type: 'OPEN_PAGE', url } satisfies OpenPageMessage)
+}
 
 /** Saves every file of this build. Installing fails (and is retried later) if one is missing. */
 async function saveAppShell(): Promise<void> {

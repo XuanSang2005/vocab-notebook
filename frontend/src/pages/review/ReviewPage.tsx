@@ -7,6 +7,7 @@ import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { PeekingMascot } from '../../components/PeekingMascot.tsx'
+import { StoryReviewLink } from '../../components/StoryReviewLink.tsx'
 import { primaryButton } from '../../components/styles.ts'
 import { countLabel } from '../../components/word-list/filters.ts'
 import { FailedState } from '../../components/word-list/States.tsx'
@@ -559,7 +560,7 @@ function ReviewSession({
     intro = `${label ? `${label}: ` : ''}${parts.join(' · ')}`
   }
 
-  function goOn({ correct, typo, ms, answeredAt }: Outcome) {
+  function goOn({ correct, typo, ms, answeredAt, chosenWordId }: Outcome) {
     const now = latest.current
     const asked = now?.session.queue.at(0)
     if (!now || !asked) return
@@ -571,7 +572,7 @@ function ReviewSession({
       moves: now.moves + 1,
       answers: [
         ...now.answers,
-        recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt, typo),
+        recordAnswer(asked.word.id, asked.kind, correct, ms, answeredAt, typo, chosenWordId),
       ],
     }
     commit(next)
@@ -596,6 +597,10 @@ function ReviewSession({
   return (
     <div className="flex flex-col">
       <Progress intro={intro} done={done} total={session.total} />
+      {/* Another way through the same words, offered before the first answer. */}
+      {mode === 'due' && scope.kind === 'all' && done === 0 && (
+        <StoryReviewLink due={deck.length} className="mt-4 self-start" />
+      )}
 
       {/* Quiet: the review goes on, and the answers are kept until they are saved. */}
       <div aria-live="polite">

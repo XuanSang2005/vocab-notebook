@@ -8,6 +8,8 @@ import type { MissedWord, ReviewStateName } from '../../types/review.ts'
 import { MissedPage } from './MissedPage.tsx'
 
 vi.mock('../../api/reviews.ts', () => ({ reviewsApi: { missed: vi.fn() } }))
+// The pairs of words mixed up have tests of their own (ConfusionsSection.test.tsx).
+vi.mock('../../api/confusions.ts', () => ({ confusionsApi: { list: vi.fn(async () => []) } }))
 const listMissed = vi.mocked(reviewsApi.missed)
 
 const HOUR = 60 * 60_000

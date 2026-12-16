@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -100,6 +100,30 @@ describe('ReviewPage with Penny', () => {
     expect(await screen.findByRole('heading', { level: 2 })).toBeInTheDocument()
     expect(screen.queryByText('fill in the gap')).not.toBeInTheDocument()
     expect(write).not.toHaveBeenCalled()
+  })
+
+  it('offers a review with a story at the start, when at least four words are due', async () => {
+    const user = userEvent.setup()
+    listDue.mockResolvedValue(WORDS.map((one) => at('new', one)))
+    renderReview()
+
+    const story = await screen.findByRole('link', { name: 'Review with a story' })
+    expect(story).toHaveAttribute('href', '/app/review/story')
+
+    // Once the review is under way, the offer is gone.
+    // The first question asks to pick a meaning: any pick answers it.
+    const answers = screen.getByRole('list', { name: 'Answers' })
+    await user.click(within(answers).getAllByRole('button')[0]!)
+    await user.click(screen.getByRole('button', { name: /Next|See the result/ }))
+    expect(screen.queryByRole('link', { name: 'Review with a story' })).not.toBeInTheDocument()
+  })
+
+  it('does not offer a story with fewer than four words due', async () => {
+    listDue.mockResolvedValue([at('new', LAYOVER), at('new', GIDDY), at('new', HOOD)])
+    renderReview()
+
+    expect(await screen.findByRole('heading', { level: 2 })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Review with a story' })).not.toBeInTheDocument()
   })
 
   it('asks a word being learned in a new sentence Penny wrote', async () => {

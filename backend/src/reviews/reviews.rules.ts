@@ -15,19 +15,22 @@ export type ReviewRating = Grade
 /**
  * Questions where the answer is shown and the learner picks it: easier than recalling it, so
  * a right answer is at most Good. `pick-usage` (which of three sentences uses the word well)
- * is written by the AI helper.
+ * is written by the AI helper. `pick-between` (which of two words the learner mixes up fits
+ * one of the helper's sentences) is the practice on a confusable pair.
  */
 export const RECOGNITION_KINDS = [
   'choose-meaning',
   'choose-term',
   'true-false',
   'pick-usage',
+  'pick-between',
 ] as const
 
 /**
  * Questions where the learner produces the answer (types it, puts it together): a right answer
  * is real recall, and a quick one is Easy. `context-blank` (the word left out of a sentence
- * the learner has never seen) is written by the AI helper.
+ * the learner has never seen) is written by the AI helper, and so is `story-blank` (one gap of
+ * a short story; its time is only the time spent in that gap, so the usual 5 s applies).
  */
 export const RECALL_KINDS = [
   'type-term',
@@ -35,6 +38,7 @@ export const RECALL_KINDS = [
   'unscramble',
   'listen-type',
   'context-blank',
+  'story-blank',
 ] as const
 
 /**
@@ -165,5 +169,6 @@ export const REVIEW_MESSAGES = {
   typoNotBoolean: 'A spelling slip (typo) must be true or false.',
   msNotWhole: `The answer time (ms) must be a whole number from 0 to ${REVIEW_LIMITS.msMax}.`,
   answeredAtNotDate: 'The answer time (answeredAt) must be an ISO 8601 date and time.',
+  chosenWordIdNotUuid: 'The word picked (chosenWordId) must be the id of a word.',
   wordNotFound: 'Word not found.',
 }

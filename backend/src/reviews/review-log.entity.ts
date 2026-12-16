@@ -35,6 +35,16 @@ export class ReviewLog {
   @Column({ type: 'boolean' })
   correct: boolean
 
+  /**
+   * For a wrong answer to a question whose options are the learner's own words (pick the term,
+   * pick the meaning, true or false): the word they took for this one. Null for every other
+   * answer, and for answers from before it was kept. It is how GET /api/reviews/confusions
+   * finds the pairs of words the learner mixes up. Deleting that word sets it back to null.
+   */
+  @ForeignKey(() => Word, { onDelete: 'SET NULL' })
+  @Column({ name: 'chosen_word_id', type: 'uuid', nullable: true })
+  chosenWordId: string | null
+
   /** How long the learner took, in milliseconds; null when the quiz did not say. */
   @Column({ type: 'int', nullable: true })
   ms: number | null

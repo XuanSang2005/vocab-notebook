@@ -10,6 +10,7 @@ import {
 } from '../../api/agent.ts'
 import { ApiError } from '../../api/http.ts'
 import { wordsApi } from '../../api/words.ts'
+import { MemoryAid } from '../memory-aid/MemoryAid.tsx'
 import { errorText, primaryButton, quietButton } from '../styles.ts'
 import { paths } from '../../routes.ts'
 import type { Topic } from '../../types/topic.ts'
@@ -404,6 +405,20 @@ export function WordForm({
     />
   )
 
+  // "Suggest a memory aid", under the notes. Penny's ideas go into the notes only when the
+  // learner adds them, under what is there, and are saved with the word like anything typed.
+  const memoryAid = AGENT_CONNECTED && (
+    <MemoryAid
+      term={values.term}
+      meaning={values.meaning}
+      partOfSpeech={values.partOfSpeech}
+      example={values.example}
+      notes={values.notes}
+      onAdd={(notes) => setValues((current) => ({ ...current, notes }))}
+      compact={compact}
+    />
+  )
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (saveInFlight.current) return
@@ -665,6 +680,7 @@ export function WordForm({
               Add notes
             </button>
           )}
+          {notesOpen && memoryAid}
           {topics.length > 0 && (
             <TopicSelect
               id={ids.topic}
@@ -805,6 +821,7 @@ export function WordForm({
             {...NOTES_FIELD}
             inputClassName="text-lg leading-normal"
           />
+          {memoryAid && <div className="-mt-4 md:-mt-6 md:pl-57">{memoryAid}</div>}
           {topics.length > 0 && (
             <TopicSelect id={ids.topic} topics={topics} value={topicId} onChange={setTopicId} />
           )}

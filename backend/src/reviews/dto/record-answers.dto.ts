@@ -65,6 +65,17 @@ export class QuizAnswerDto {
   @IsString({ message: REVIEW_MESSAGES.answeredAtNotDate })
   @IsOptional()
   answeredAt?: string | null
+
+  /**
+   * For a wrong answer to a question whose options are the learner's own words: the id of the
+   * word they picked instead. May be left out or null, so older clients keep working. A pick
+   * that says nothing about a mix-up (a right answer, the word itself, a word that is not the
+   * user's or was deleted) is quietly forgotten rather than refused: it must never cost the
+   * answer itself.
+   */
+  @IsUUID('all', { message: REVIEW_MESSAGES.chosenWordIdNotUuid })
+  @IsOptional()
+  chosenWordId?: string | null
 }
 
 /** The body of POST /api/reviews: the answers of one quiz session, in the order they were given. */
