@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation } from 'react-router'
 import { readStoredSession } from './api/auth.ts'
+import { AppErrorBoundary } from './components/ErrorBoundary.tsx'
 import { whenIdle } from './components/lazyPage.ts'
 import { FullPageLoading } from './components/Loading.tsx'
 import { RequireSignIn } from './components/RequireSignIn.tsx'
@@ -34,38 +35,41 @@ import { paths } from './routes.ts'
  *
  * Each page's code is downloaded when it is first opened (pages/lazyPages.ts). Until the top
  * bar has arrived the window shows plain paper; after that, AppShell waits for a page under its
- * own top bar.
+ * own top bar. A page that breaks shows a message instead of blanking the window
+ * (components/ErrorBoundary.tsx).
  */
 export function App() {
   usePreloadLikelyNext()
   return (
-    <Suspense fallback={<FullPageLoading />}>
-      <Routes>
-        <Route path={paths.landing} element={<LandingPage />} />
-        <Route path={paths.login} element={<LoginPage />} />
-        <Route element={<AppShell />}>
-          <Route element={<RequireSignIn />}>
-            {/* Penny writes the next review's questions while the learner is elsewhere. */}
-            <Route element={<PrepareReview />}>
-              <Route path={paths.notebook} element={<HomePage />} />
-              <Route path={paths.topic(':id')} element={<TopicPage />} />
-              <Route path={paths.word(':id')} element={<WordDetailPage />} />
-              <Route path={paths.editWord(':id')} element={<WordFormPage />} />
-              <Route path={paths.review} element={<ReviewPage />} />
-              <Route path={paths.missed} element={<MissedPage />} />
-              <Route path={paths.reviewStory} element={<StoryReviewPage />} />
-              <Route path={paths.reviewTalk} element={<TalkReviewPage />} />
-              <Route path={paths.capture} element={<CapturePage />} />
-              <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
-              <Route path={paths.stats} element={<StatsPage />} />
+    <AppErrorBoundary>
+      <Suspense fallback={<FullPageLoading />}>
+        <Routes>
+          <Route path={paths.landing} element={<LandingPage />} />
+          <Route path={paths.login} element={<LoginPage />} />
+          <Route element={<AppShell />}>
+            <Route element={<RequireSignIn />}>
+              {/* Penny writes the next review's questions while the learner is elsewhere. */}
+              <Route element={<PrepareReview />}>
+                <Route path={paths.notebook} element={<HomePage />} />
+                <Route path={paths.topic(':id')} element={<TopicPage />} />
+                <Route path={paths.word(':id')} element={<WordDetailPage />} />
+                <Route path={paths.editWord(':id')} element={<WordFormPage />} />
+                <Route path={paths.review} element={<ReviewPage />} />
+                <Route path={paths.missed} element={<MissedPage />} />
+                <Route path={paths.reviewStory} element={<StoryReviewPage />} />
+                <Route path={paths.reviewTalk} element={<TalkReviewPage />} />
+                <Route path={paths.capture} element={<CapturePage />} />
+                <Route path={paths.captureSetup} element={<CaptureSetupPage />} />
+                <Route path={paths.stats} element={<StatsPage />} />
+              </Route>
             </Route>
+            <Route path={paths.library} element={<LibraryPage />} />
+            <Route path={paths.libraryTopic(':id')} element={<LibraryTopicPage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Route>
-          <Route path={paths.library} element={<LibraryPage />} />
-          <Route path={paths.libraryTopic(':id')} element={<LibraryTopicPage />} />
-          <Route path="*" element={<NotFoundPage />} />
-        </Route>
-      </Routes>
-    </Suspense>
+        </Routes>
+      </Suspense>
+    </AppErrorBoundary>
   )
 }
 

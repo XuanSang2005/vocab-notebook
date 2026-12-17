@@ -4,7 +4,7 @@ import { type ComponentType, lazy, type LazyExoticComponent } from 'react'
  * A part of the app (a page's code) that could not be downloaded. Usually Inkling was updated
  * since the page was opened and the old files are gone, or the connection dropped. Trying the
  * same render again cannot help, as the browser remembers a failed download; reloading the
- * page fetches the current version.
+ * page fetches the current version. The error boundary (ErrorBoundary.tsx) offers just that.
  */
 export class ChunkLoadError extends Error {
   constructor(cause: unknown) {
