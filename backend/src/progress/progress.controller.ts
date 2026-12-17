@@ -1,10 +1,10 @@
+import type { Progress, ProgressStats } from '@inkling/shared'
 import { Body, Controller, Get, Put, Query } from '@nestjs/common'
 import { CurrentUser } from '../auth/session.decorators'
 import type { User } from '../auth/user.entity'
 import { ProgressQueryDto } from './dto/progress-query.dto'
 import { UpdateGoalDto } from './dto/update-goal.dto'
 import { ProgressService } from './progress.service'
-import type { Progress, ProgressStats } from './progress.types'
 
 /**
  * The HTTP routes for the daily goal, the streak and the statistics. Queries and bodies are

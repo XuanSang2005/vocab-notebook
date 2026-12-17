@@ -1,3 +1,4 @@
+import { focusInTerm, type ImportResult, normaliseTerm, type SkippedWord } from '@inkling/shared'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { isUUID } from 'class-validator'
@@ -7,9 +8,7 @@ import type { ImportWordsDto } from './dto/import-words.dto'
 import type { UpdateWordDto } from './dto/update-word.dto'
 import { Topic } from '../topics/topic.entity'
 import { Word } from './word.entity'
-import { focusInTerm } from './word-focus'
-import { comparableTerm, IMPORT_SKIP_REASONS, WORD_MESSAGES } from './word.rules'
-import type { ImportResult, SkippedWord } from './words.types'
+import { IMPORT_SKIP_REASONS, WORD_MESSAGES } from './word.rules'
 
 /**
  * Reads and writes words in the database. The controller calls this; it knows nothing of HTTP bodies.
@@ -57,7 +56,7 @@ export class WordsService {
    * been validated and cleaned up by ImportWordsDto.
    *
    * A word whose term the user already has in that topic is skipped, and so is a term that
-   * comes a second time in the import; terms are compared as `comparableTerm` does. The same
+   * comes a second time in the import; terms are compared as `normaliseTerm` does. The same
    * term in another topic is no reason to skip.
    *
    * The words are listed newest first in the order they were sent: the first word sent is the
@@ -70,7 +69,7 @@ export class WordsService {
     return this.words.manager.transaction(async (manager) => {
       const words = manager.getRepository(Word)
       const existing = await words.find({ where: { userId, topicId: topicId ?? IsNull() } })
-      const taken = new Set(existing.map((word) => comparableTerm(word.term)))
+      const taken = new Set(existing.map((word) => normaliseTerm(word.term)))
       const alreadyThere = topicId
         ? IMPORT_SKIP_REASONS.alreadyInTopic
         : IMPORT_SKIP_REASONS.alreadyUnsorted
@@ -81,7 +80,7 @@ export class WordsService {
       // One millisecond apart, so "newest first" keeps the order they were sent in.
       const now = Date.now()
       for (const fields of input.words) {
-        const term = comparableTerm(fields.term)
+        const term = normaliseTerm(fields.term)
         if (taken.has(term) || seen.has(term)) {
           skipped.push({
             term: fields.term,

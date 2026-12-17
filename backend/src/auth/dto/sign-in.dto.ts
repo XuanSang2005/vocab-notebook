@@ -1,8 +1,9 @@
+import { PASSWORD_LIMITS, USER_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsDefined, IsEmail, IsNotEmpty, IsString } from 'class-validator'
 import { trimText } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { AUTH_MESSAGES, PASSWORD_LIMITS, USER_LIMITS } from '../auth.rules'
+import { AUTH_MESSAGES } from '../auth.rules'
 
 /**
  * The body of POST /api/auth/sign-in.

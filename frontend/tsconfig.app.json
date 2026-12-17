@@ -15,6 +15,8 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    /* The code shared with the server is read from its source, as vite.config.ts does. */
+    "paths": { "@inkling/shared": ["../shared/src/index.ts"] },
 
     /* Linting */
     "strict": true,

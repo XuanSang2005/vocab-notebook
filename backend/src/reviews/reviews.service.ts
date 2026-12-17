@@ -1,3 +1,4 @@
+import { REVIEW_LIMITS } from '@inkling/shared'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { State } from 'ts-fsrs'
@@ -14,7 +15,7 @@ import { ReviewCard } from './review-card.entity'
 import { ReviewLog } from './review-log.entity'
 import { masteryLevel, UNSORTED } from './mastery'
 import { ReviewClock, type ReviewCardFields, ReviewScheduler } from './review-scheduler'
-import { ratingFor, REVIEW_LIMITS, REVIEW_MESSAGES, stateName } from './reviews.rules'
+import { ratingFor, REVIEW_MESSAGES, stateName } from './reviews.rules'
 import type {
   DueItem,
   MasteryMap,

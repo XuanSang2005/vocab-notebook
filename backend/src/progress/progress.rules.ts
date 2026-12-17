@@ -1,3 +1,4 @@
+import { GOAL_LIMITS } from '@inkling/shared'
 import { addDays, type DayKey } from './calendar'
 
 /**
@@ -15,10 +16,10 @@ import { addDays, type DayKey } from './calendar'
  */
 
 export const PROGRESS_LIMITS = {
-  /** The goal of a new account, and the smallest and largest goal allowed. */
-  goalDefault: 10,
-  goalMin: 1,
-  goalMax: 200,
+  /** The goal of a new account, and the smallest and largest goal allowed (GOAL_LIMITS). */
+  goalDefault: GOAL_LIMITS.default,
+  goalMin: GOAL_LIMITS.min,
+  goalMax: GOAL_LIMITS.max,
   /** GET /api/progress: how many days the small chart of the week shows (today included). */
   recentDays: 7,
   /** GET /api/progress/stats: how many weeks the calendar and the "words added" chart show. */

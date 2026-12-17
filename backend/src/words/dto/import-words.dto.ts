@@ -1,3 +1,4 @@
+import { WORD_LIMITS } from '@inkling/shared'
 import { Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -8,7 +9,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator'
-import { WORD_LIMITS, WORD_MESSAGES } from '../word.rules'
+import { WORD_MESSAGES } from '../word.rules'
 import { WordFieldsDto } from './create-word.dto'
 
 /**

@@ -1,3 +1,4 @@
+import { isPartOfSpeech, type PartOfSpeech, WORD_LIMITS } from '@inkling/shared'
 import {
   BadGatewayException,
   BadRequestException,
@@ -7,7 +8,6 @@ import {
 } from '@nestjs/common'
 import { TopicsService } from '../topics/topics.service'
 import { countCharacters } from '../validation/max-characters.decorator'
-import { isPartOfSpeech, type PartOfSpeech, WORD_LIMITS } from '../words/word.rules'
 import { WordsService } from '../words/words.service'
 import {
   CHAT_INSTRUCTIONS,

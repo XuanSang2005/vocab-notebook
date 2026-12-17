@@ -1,8 +1,10 @@
+import { REVIEW_LIMITS, type ReviewStateName } from '@inkling/shared'
 import { type Grade, Rating, State } from 'ts-fsrs'
 
 /**
  * The rules of spaced repetition that need no database: how a quiz answer becomes an FSRS
- * rating, and the limits of the reviews API.
+ * rating, and the messages of the reviews API. Its limits are shared with the frontend
+ * (REVIEW_LIMITS in @inkling/shared, shared/src/review.ts).
  *
  * The learner never presses Again / Hard / Good / Easy. The quiz (frontend pages/review)
  * marks each answer right or wrong, notes a small spelling slip in a typed answer, and times
@@ -130,9 +132,7 @@ export function ratingFor(answer: QuizAnswer): ReviewRating {
   return ms !== null && ms > (limits.slow ?? SLOW_RECOGNITION_MS) ? Rating.Hard : Rating.Good
 }
 
-/** How the API names a card's FSRS state. The column stores the number (ts-fsrs `State`). */
-export type ReviewStateName = 'new' | 'learning' | 'review' | 'relearning'
-
+/** How the API names a card's FSRS state (shared/src/review.ts). The column stores the number. */
 const STATE_NAMES: Record<State, ReviewStateName> = {
   [State.New]: 'new',
   [State.Learning]: 'learning',
@@ -142,22 +142,6 @@ const STATE_NAMES: Record<State, ReviewStateName> = {
 
 export function stateName(state: State): ReviewStateName {
   return STATE_NAMES[state]
-}
-
-export const REVIEW_LIMITS = {
-  /** GET /api/reviews/due: how many words when `limit` is left out, and the most it may ask. */
-  dueDefault: 20,
-  dueMax: 100,
-  /** POST /api/reviews: how many answers one request may carry. */
-  answersMin: 1,
-  answersMax: 200,
-  /** The column review_logs.kind is varchar(30). */
-  kindMax: 30,
-  /** An answer time above one hour is not a real answer time. */
-  msMax: 3_600_000,
-  /** GET /api/reviews/missed: how many days back when `days` is left out, and the most. */
-  missedDaysDefault: 7,
-  missedDaysMax: 90,
 }
 
 export const REVIEW_MESSAGES = {

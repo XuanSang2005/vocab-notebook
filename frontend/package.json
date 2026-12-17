@@ -15,6 +15,7 @@
   "dependencies": {
     "@fontsource-variable/caveat": "^5.3.1",
     "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@inkling/shared": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.4"

@@ -16,8 +16,8 @@ import { detectSeparator, parseDelimited, type Separator } from './delimited.ts'
  *   Quizlet exports a set.
  */
 
-/** The most words one import may hold. The backend's WORD_LIMITS.importMax is the same. */
-export const IMPORT_MAX = 500
+/** The most words one import may hold, as the server enforces it. */
+export const IMPORT_MAX = WORD_LIMITS.importMax
 
 /** "auto" lets `detectSeparator` decide. */
 export type SeparatorChoice = 'auto' | Separator

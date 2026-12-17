@@ -1,3 +1,4 @@
+import { type PartOfSpeech, PARTS_OF_SPEECH, WORD_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -14,14 +15,7 @@ import {
 import { trimText, trimTextOrNull, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
 import { FocusInTerm } from '../word-focus'
-import {
-  normalisePartOfSpeech,
-  normaliseTags,
-  type PartOfSpeech,
-  PARTS_OF_SPEECH,
-  WORD_LIMITS,
-  WORD_MESSAGES,
-} from '../word.rules'
+import { normalisePartOfSpeech, normaliseTags, WORD_MESSAGES } from '../word.rules'
 
 /**
  * The fields of a new word, without its topic: what each word of an import holds (see
@@ -74,7 +68,7 @@ export class WordFieldsDto {
   notes?: string | null
 
   /**
-   * The key words of the term (see word-focus.ts): one to three of its words, side by side.
+   * The key words of the term (see shared/src/focus.ts): one to three of its words, side by side.
    * Left out, null or empty: none. Stored as the term writes them (see WordsService).
    */
   @Transform(({ value }) => trimTextOrNull(value))

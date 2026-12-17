@@ -5,7 +5,7 @@ import type { MigrationInterface, QueryRunner } from 'typeorm'
  * `part_of_speech` to the `words` table. Matches `words/word.entity.ts`.
  *
  * Words that already exist keep both empty (null). Which parts of speech are allowed is
- * checked by the API (PARTS_OF_SPEECH in `words/word.rules.ts`), not by the table.
+ * checked by the API (PARTS_OF_SPEECH in `shared/src/word.ts`), not by the table.
  */
 export class AddWordPronunciation1797200100000 implements MigrationInterface {
   name = 'AddWordPronunciation1797200100000'

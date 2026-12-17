@@ -1,3 +1,4 @@
+import type { ImportResult } from '@inkling/shared'
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common'
 import { CurrentUser } from '../auth/session.decorators'
 import type { User } from '../auth/user.entity'
@@ -6,7 +7,6 @@ import { ImportWordsDto } from './dto/import-words.dto'
 import { UpdateWordDto } from './dto/update-word.dto'
 import type { Word } from './word.entity'
 import { WordsService } from './words.service'
-import type { ImportResult } from './words.types'
 
 /**
  * The HTTP routes for words. Request bodies are checked against the DTO classes by the

@@ -1,3 +1,4 @@
+import type { HardWord, Progress, ProgressStats, ReviewStateName } from '@inkling/shared'
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { In, type Repository } from 'typeorm'
@@ -5,12 +6,11 @@ import { User } from '../auth/user.entity'
 import { ReviewCard } from '../reviews/review-card.entity'
 import { ReviewLog } from '../reviews/review-log.entity'
 import { ReviewClock } from '../reviews/review-scheduler'
-import { type ReviewStateName, stateName } from '../reviews/reviews.rules'
+import { stateName } from '../reviews/reviews.rules'
 import { Topic } from '../topics/topic.entity'
 import { Word } from '../words/word.entity'
 import { addDays, type DayKey, dayKeyIn, daysBetween, daysEndingAt, weekStartOf } from './calendar'
 import { harderFirst, isHard, PROGRESS_LIMITS, streaksOf, type WordRecord } from './progress.rules'
-import type { HardWord, Progress, ProgressStats } from './progress.types'
 
 /** One answer, with only what the progress API needs of it. */
 type Answer = Pick<ReviewLog, 'wordId' | 'reviewedAt' | 'correct'>

@@ -1,3 +1,4 @@
+import { type PartOfSpeech, PARTS_OF_SPEECH, WORD_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -12,14 +13,7 @@ import {
 } from 'class-validator'
 import { trimText, trimTextOrNull, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import {
-  normalisePartOfSpeech,
-  normaliseTags,
-  type PartOfSpeech,
-  PARTS_OF_SPEECH,
-  WORD_LIMITS,
-  WORD_MESSAGES,
-} from '../word.rules'
+import { normalisePartOfSpeech, normaliseTags, WORD_MESSAGES } from '../word.rules'
 
 /**
  * The body of PATCH /api/words/:id. Every field may be left out; a field that is left out

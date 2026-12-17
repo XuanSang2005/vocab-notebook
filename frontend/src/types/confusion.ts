@@ -1,48 +1,12 @@
-import type { Word } from './word.ts'
-
 /**
- * Words the learner mixes up, as the server finds them from wrong answers that picked another
- * of their words, and Penny's card telling the two apart.
+ * Words the learner mixes up, and Penny's card telling the two apart, as the API sends them.
+ * Shared with the server in @inkling/shared (shared/src/confusion.ts); this file keeps the old
+ * import path.
  */
-
-/** One entry of GET /api/reviews/confusions. */
-export interface ConfusablePair {
-  /** First the word asked (and missed) more often: the one the learner cannot pin down. */
-  words: [Word, Word]
-  /** How many times the two were mixed up in the period, either way round. */
-  times: number
-  /** ISO 8601: the latest of them. */
-  lastConfusedAt: string
-}
-
-/** One of the card's example sentences. */
-export interface ComparisonExample {
-  wordId: string
-  /** An English sentence using the word. */
-  sentence: string
-  /** The word exactly as the sentence spells it (for example "affected"). */
-  answer: string
-}
-
-/** POST /api/agent/compare-words: Penny's comparison card, the words in the order asked. */
-export interface WordComparison {
-  wordIds: [string, string]
-  /** What tells the two apart, in Vietnamese, quoting the English words. */
-  explanation: string
-  /** One per word, in the order of `wordIds`. */
-  examples: [ComparisonExample, ComparisonExample]
-}
-
-/** Limits the confusions API uses. */
-export const CONFUSION_LIMITS = {
-  /** Days back GET /api/reviews/confusions looks when `days` is left out. */
-  daysDefault: 30,
-  /** How many mix-ups make a pair. */
-  minTimes: 2,
-}
-
-/**
- * The question kind of "which word fits this sentence?" with only the two words of a pair to
- * choose from, as it is sent to POST /api/reviews.
- */
-export const PAIR_KIND = 'pick-between'
+export {
+  type ComparisonExample,
+  type ConfusablePair,
+  CONFUSION_LIMITS,
+  PAIR_KIND,
+  type WordComparison,
+} from '@inkling/shared'

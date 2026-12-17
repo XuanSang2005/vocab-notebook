@@ -1,19 +1,21 @@
+import type * as Api from '@inkling/shared'
+import { CONFUSION_LIMITS, type WithDates } from '@inkling/shared'
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { In, MoreThanOrEqual, type Repository } from 'typeorm'
 import { Word } from '../words/word.entity'
-import { CONFUSION_LIMITS, type Mixup, rankConfusions } from './confusions.rules'
+import { type Mixup, rankConfusions } from './confusions.rules'
 import type { ConfusionsQueryDto } from './dto/confusions-query.dto'
 import { ReviewLog } from './review-log.entity'
 import { ReviewClock } from './review-scheduler'
 
-/** One entry of GET /api/reviews/confusions: two words the learner mixes up. */
-export interface ConfusablePair {
-  /** The two words as GET /api/words sends them; see `ConfusedPair.wordIds` for the order. */
+/**
+ * One entry of GET /api/reviews/confusions: two words the learner mixes up. The JSON is
+ * `ConfusablePair` in @inkling/shared; here the words are entities and the time a `Date`.
+ * See `ConfusedPair.wordIds` for the order of the words.
+ */
+export type ConfusablePair = WithDates<Omit<Api.ConfusablePair, 'words'>, 'lastConfusedAt'> & {
   words: [Word, Word]
-  /** How many times they were mixed up in the period, both directions together. */
-  times: number
-  lastConfusedAt: Date
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000

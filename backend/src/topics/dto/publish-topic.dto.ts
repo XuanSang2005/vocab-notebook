@@ -1,8 +1,9 @@
+import { TOPIC_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsOptional, IsString } from 'class-validator'
 import { trimTextOrNull } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { TOPIC_LIMITS, TOPIC_MESSAGES } from '../topic.rules'
+import { TOPIC_MESSAGES } from '../topic.rules'
 
 /**
  * The body of PUT /api/topics/:id/publication: what the library says about the topic.
