@@ -101,7 +101,8 @@ describe('TalkReviewPage', () => {
     renderPage()
 
     expect(await screen.findByText('Penny is thinking of questions…')).toBeInTheDocument()
-    expect(write).toHaveBeenCalledTimes(1)
+    // The page asks Penny from an effect, which can run just after the message is drawn.
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(1))
     expect(write).toHaveBeenCalledWith(['h1', 'r1', 's1', 'o1'])
   })
 
