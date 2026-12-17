@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ForeignKey,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm'
 import { User } from '../auth/user.entity'
 import { Topic } from '../topics/topic.entity'
 import type { PartOfSpeech } from './word.rules'
@@ -15,7 +22,7 @@ import type { PartOfSpeech } from './word.rules'
 @Entity('words')
 export class Word {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   @Column({ type: 'varchar', length: 80 })

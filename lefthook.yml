@@ -1,0 +1,14 @@
+# Git hooks, set up by `npm install` (the root `prepare` script runs `lefthook install`).
+# Only fast checks on the files being committed; type checks and tests run in CI.
+# Skip once with `git commit --no-verify`, or `LEFTHOOK=0 git commit`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: lint
+      glob: '*.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'
+      run: npx oxlint {staged_files}
+    - name: format
+      glob: '*.{js,mjs,cjs,ts,mts,cts,jsx,tsx,json,css,md,yml,yaml,html}'
+      # Formats the staged files and stages the result, so a commit is never refused for style.
+      run: npx prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true

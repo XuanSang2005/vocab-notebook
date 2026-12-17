@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, ForeignKey, PrimaryColumn, Unique } from 'typeorm'
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ForeignKey,
+  PrimaryGeneratedColumn,
+  Unique,
+} from 'typeorm'
 import { User } from '../auth/user.entity'
 import { Word } from '../words/word.entity'
 
@@ -17,7 +24,7 @@ import { Word } from '../words/word.entity'
 @Unique(['userId', 'firstWordId', 'secondWordId'])
 export class WordComparison {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   /** Whose card it is. Deleting the user deletes it (ON DELETE CASCADE). */
