@@ -33,6 +33,8 @@ export function serveFrontend(app: NestExpressApplication, dir: string | undefin
     if (!isAppPage(request.method, request.path)) return next()
     response.setHeader('Cache-Control', ALWAYS_ASK)
     response.setHeader('Content-Security-Policy', APP_PAGE_CSP)
-    response.sendFile(indexHtml, { cacheControl: false })
+    // Given as a name inside `root`: with a whole path, Express refuses to send the file
+    // when any folder on the way starts with a dot (e.g. /home/me/.apps/inkling).
+    response.sendFile('index.html', { root, cacheControl: false })
   })
 }

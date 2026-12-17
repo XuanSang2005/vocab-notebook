@@ -51,8 +51,8 @@ test('signing out and back in returns to the same notebook', async ({ page }) =>
     const signedOut = page.waitForResponse('**/api/auth/sign-out')
     await page.getByRole('menuitem', { name: 'Sign out' }).click()
     expect((await signedOut).status()).toBe(204)
-    // The notebook page may notice the sign-out first and add ?next=/app; both are fine.
-    await expect(page).toHaveURL(/\/login(\?next=%2Fapp)?$/)
+    // Signing out on purpose never offers to bring the person back (no ?next=).
+    await expect(page).toHaveURL(/\/login$/)
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
   })
 

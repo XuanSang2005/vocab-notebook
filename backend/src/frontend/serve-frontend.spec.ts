@@ -16,7 +16,9 @@ describe('serveFrontend', () => {
 
   beforeEach(async () => {
     // A tiny stand-in for frontend/dist.
-    dist = mkdtempSync(join(tmpdir(), 'inkling-dist-'))
+    // Inside a folder whose name starts with a dot, as an install under ~/.apps would be.
+    dist = join(mkdtempSync(join(tmpdir(), 'inkling-')), '.hidden', 'dist')
+    mkdirSync(dist, { recursive: true })
     mkdirSync(join(dist, 'assets'))
     writeFileSync(join(dist, 'index.html'), '<!doctype html><title>Inkling</title>')
     writeFileSync(join(dist, 'sw.js'), 'self.addEventListener("fetch", () => {})')
@@ -36,7 +38,7 @@ describe('serveFrontend', () => {
 
   afterEach(async () => {
     await app.close()
-    rmSync(dist, { recursive: true, force: true })
+    rmSync(join(dist, '..', '..'), { recursive: true, force: true })
   })
 
   it('answers every page of the app with index.html, never kept', async () => {
