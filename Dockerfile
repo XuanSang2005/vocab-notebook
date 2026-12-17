@@ -23,7 +23,8 @@ RUN npm ci --ignore-scripts
 COPY . .
 RUN npm run build
 
-# What runs: Node, the backend's production dependencies and the two builds, as a non-root user.
+# What runs: Node, the backend's production dependencies and the builds, as a non-root user.
+# The backend loads @inkling/shared at run time, so shared/dist comes along with backend/dist.
 FROM ${NODE_IMAGE} AS runtime
 # tini passes stop signals on to Node and reaps child processes, so `docker stop` is quick.
 RUN apk add --no-cache tini
@@ -35,6 +36,7 @@ COPY --from=manifests /app ./
 # --omit=optional leaves out TypeScript, which the API docs plugin needs only at build time.
 RUN npm ci --omit=dev --omit=optional --ignore-scripts --workspace=backend \
   && npm cache clean --force
+COPY --from=build /app/shared/dist ./shared/dist
 COPY --from=build /app/backend/dist ./backend/dist
 COPY --from=build /app/frontend/dist ./frontend/dist
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/inkling-entrypoint
