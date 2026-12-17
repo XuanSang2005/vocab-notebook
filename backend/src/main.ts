@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
+import { setUpApiDocs } from './api-docs/api-docs'
 import { AppModule } from './app.module'
 import { JSON_BODY_LIMIT, validationPipeOptions } from './validation/validation.options'
 
@@ -12,6 +13,8 @@ async function bootstrap() {
   app.setGlobalPrefix('api')
   // Every request body is checked against its DTO class; a bad body is answered with 400.
   app.useGlobalPipes(new ValidationPipe(validationPipeOptions))
+  // API docs at /api/docs, outside production (see api-docs.ts).
+  setUpApiDocs(app)
   await app.listen(process.env.PORT ?? 3000)
 }
 
