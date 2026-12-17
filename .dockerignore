@@ -1,0 +1,19 @@
+# Kept out of the Docker build: secrets, installed and built files (the image makes its own),
+# and the git history and agent worktrees, which can be large.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/coverage
+**/*.log
+**/.DS_Store
+.git
+.github
+.claude
+.vscode
+.idea
+docs
+Dockerfile
+docker-compose.yml
