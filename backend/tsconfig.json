@@ -1,3 +1,9 @@
+/* TypeScript is pinned to 6.0 here while shared/ and frontend/ use 7.0. `nest build` and
+   `nest start --watch` drive the compiler through its JavaScript API (ts.createProgram and
+   friends), and the native TypeScript 7.0 package has no such API: its main export holds only
+   the version. @nestjs/cli itself depends on typescript ~6.0. 6.0 is the release that matches
+   7.0's checks and defaults, so the two read the same code the same way; move this workspace
+   to 7 once the Nest CLI can build with it. */
 {
   "compilerOptions": {
     "module": "nodenext",
