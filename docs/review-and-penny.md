@@ -116,3 +116,33 @@ every word in exactly one question, two or three words to a question, only words
 no word written out in a question, and bounded lengths. A set that fails is asked for once
 more; then the page says Penny could not think of questions and offers the usual review, as it
 does when Penny is unavailable. A grade must judge every word of its question exactly once.
+
+## Penny's model, costs and daily limit
+
+Every call to Claude goes through one service, `backend/src/agent/ai.service.ts`
+(`AiService.ask(userId, feature, request)`); the settings, feature names and messages are in
+`ai.rules.ts`.
+
+- **Model:** `AI_MODEL` in `backend/.env`, default `claude-haiku-5-5`, for every feature. A
+  request gives up after 60 seconds and the SDK retries it up to twice.
+- **Prompt caching:** the chat caches its instructions, the notebook and the conversation so
+  far, so each later message of a conversation reads them from the cache. The other features
+  cache their fixed instructions where those are long enough to be cached (fill, grading,
+  practice questions, story; memory aid and talk are close to the minimum).
+- **Usage:** every answered call is kept in the `ai_usage` table (user, feature, model, day,
+  input, output, cache-read and cache-write tokens) and logged as one line. To see what each
+  feature costs:
+
+  ```sql
+  SELECT day, feature, count(*), sum(input_tokens), sum(output_tokens),
+         sum(cache_read_tokens), sum(cache_write_tokens)
+  FROM ai_usage GROUP BY 1, 2 ORDER BY 1 DESC;
+  ```
+
+- **Daily limit:** each person may make `AI_DAILY_CALL_LIMIT` AI calls a day (default 200;
+  `0` means no limit), counted per server day. Past it the AI routes answer 429 "Penny has
+  helped you a lot today and needs a rest" without calling Claude, and the app carries on
+  without her: the review asks its own questions, and the story and talk pages offer the
+  usual review. Two requests at the same moment may overshoot the limit by a call or two.
+- **No key:** without `ANTHROPIC_API_KEY` (or with a rejected one) the AI routes answer 503
+  and the app falls back the same way.

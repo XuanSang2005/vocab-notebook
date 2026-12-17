@@ -4,9 +4,16 @@ How Inkling is put together, where things live, and the rules the code follows.
 
 ## How the pieces fit
 
-- **Two workspaces, one HTTP boundary.** `frontend/` is a React single-page app; `backend/` is
-  a NestJS API. The browser asks the backend for everything under `/api/...`; nothing else
-  connects them.
+- **Two apps, one HTTP boundary.** `frontend/` is a React single-page app; `backend/` is a
+  NestJS API. The browser asks the backend for everything under `/api/...`. The only code
+  they share is `shared/` (`@inkling/shared`): the API's request and answer types, limits and
+  pure rules such as a phrase's key words, with no React, NestJS or TypeORM in it. The
+  backend loads its compiled `shared/dist` (built first by every backend script); the frontend
+  reads `shared/src` directly through an alias in `vite.config.ts`. The frontend's
+  `src/types/*.ts` re-export it, plus what only the app needs.
+- **TypeScript:** `shared` and `frontend` use TypeScript 7; the backend stays on 6, because
+  `nest build` needs the compiler API that TypeScript 7's npm package no longer has (see the
+  comment at the top of `backend/tsconfig.json`).
 - **In development** Vite serves the frontend on its own port and forwards `/api` to the
   backend on port 3000 (`server.proxy` in `frontend/vite.config.ts`), so the browser sees one
   address and needs no CORS.
@@ -18,6 +25,13 @@ How Inkling is put together, where things live, and the rules the code follows.
   otherwise 400), then a controller, which hands the work to a service. Services read and
   write PostgreSQL through TypeORM repositories. Rules that need no database (limits,
   grading, scheduling) are plain functions in `*.rules.ts` files, most with a spec beside them.
+- **Each page is its own download** (`frontend/src/pages/lazyPages.ts`, `React.lazy`): the
+  landing page does not load the notebook. The first page and the likely next one are fetched
+  ahead of time. A new page goes in that file as `lazyPage(() => import('./x/XPage.tsx'),
+'XPage')`, and in its `PAGES` table (and `NOTEBOOK_PAGES` when it needs a sign-in).
+- **A page that breaks** shows a message with "Try again" and "Reload" under the top bar
+  (`components/ErrorBoundary.tsx`), which clears on navigation; outside the notebook it covers
+  the window. When a page's code is gone after a new version went online, it offers Reload.
 - **The service worker** (`frontend/src/sw/`, production builds only) saves the built files so
   the app opens offline, and never touches `/api`. See
   [pwa-and-reminders.md](pwa-and-reminders.md).
@@ -30,6 +44,8 @@ How Inkling is put together, where things live, and the rules the code follows.
 
 ```
 vocab-notebook/
+├── shared/                   @inkling/shared: API types, limits and pure rules both sides use
+├── e2e/                      Playwright end-to-end tests (see testing.md)
 ├── frontend/                 Everything that runs in the browser
 │   ├── index.html
 │   ├── vite.config.ts        Vite, Tailwind, test setup, /api proxy
@@ -106,6 +122,9 @@ vocab-notebook/
 │   └── src/
 │       ├── main.ts           Entry point: starts the server, sets the /api prefix
 │       ├── app.module.ts     Root module: lists every module that is active
+│       ├── security/         Rate limits (rate-limit.ts) and security headers (http-security.ts)
+│       ├── logging/          pino logs with a request id on every line
+│       ├── integration/      Tests against a real PostgreSQL (see testing.md)
 │       ├── api-docs/         The API docs at /api/docs (Swagger), outside production
 │       ├── frontend/         Serves the built frontend when FRONTEND_DIR is set (the Docker
 │       │                     image): its files, and index.html for every page of the app
@@ -175,6 +194,8 @@ vocab-notebook/
 | An API call returns the wrong data         | `backend/src/<resource>/<resource>.service.ts` (logic) or `.controller.ts` (URL, input, output) |
 | An API URL returns 404                     | The resource's `.controller.ts`, then `backend/src/app.module.ts` (module not imported)         |
 | Backend does not start                     | `backend/src/main.ts`, `backend/.env`                                                           |
+| An answer is 429 (too many requests)       | `backend/src/security/rate-limit.ts`, or Penny's daily limit in `backend/src/agent/ai.rules.ts` |
+| A page shows "Something went wrong"        | The browser console, then that page's folder (`components/ErrorBoundary.tsx` shows the message) |
 | Cannot connect to the database             | `backend/.env` (`DATABASE_URL`), `backend/src/database/typeorm.options.ts`                      |
 | A table or column is missing               | `backend/src/database/migrations/` (run `npm run migration:run`)                                |
 | Frontend cannot reach the backend          | `server.proxy` in `frontend/vite.config.ts`                                                     |
@@ -182,7 +203,9 @@ vocab-notebook/
 
 ## Conventions
 
-- **Frontend and backend never import from each other.** They talk only over HTTP (`/api/...`).
+- **Frontend and backend never import from each other.** They talk only over HTTP (`/api/...`),
+  and share only what is in `shared/`: a type or rule both sides need goes there, never
+  copied.
 - **One folder per page** in `frontend/src/pages/`. Components used by only one page live in
   that page's folder.
 - **Components used by two or more pages** go in `frontend/src/components/` (create it when

@@ -120,3 +120,11 @@ jobs:
             e2e/playwright-report
             e2e/test-results
           retention-days: 14
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Builds the production image (Dockerfile) without pushing it anywhere, so a change that
+      # breaks the image is caught before anyone deploys it.
+      - run: docker build --tag inkling:ci .

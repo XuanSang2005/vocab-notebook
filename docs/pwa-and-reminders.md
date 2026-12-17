@@ -76,7 +76,12 @@ Then restart the backend. The subject is an address where push services can reac
 the app. Keep the keys: browsers subscribe with the public key, so new keys stop everyone's
 reminders until they turn them on again (the script keeps existing keys unless given
 `--force`). Without the keys the switch says "Not set up on this server yet" and nothing is
-sent. The reminders are sent by the backend process itself: run one copy of it.
+sent. The reminders are sent by the backend process itself. Several copies of the backend may
+run: each reminder run takes PostgreSQL advisory lock 736463 (`REMINDER_LOCK_KEY` in
+`backend/src/reminders/reminder-scheduler.ts`), so one copy at a time sends and the others skip
+that run. Nothing else in the database may use that lock key. When the backend stops
+(SIGTERM, Ctrl+C), the run in progress finishes the person it is on and stops; whoever is left
+gets their reminder from the next run.
 
 To try it locally, use the production build, since the service worker only exists there:
 
