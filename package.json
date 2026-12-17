@@ -31,8 +31,8 @@
   "devDependencies": {
     "concurrently": "^10.1.0",
     "lefthook": "^2.3.3",
-    "oxlint": "^1.94.0",
-    "prettier": "^3.10.2",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1"
   },
   "engines": {
