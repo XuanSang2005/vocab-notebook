@@ -101,6 +101,29 @@ beforeEach(() => {
 })
 
 describe('StoryReviewPage', () => {
+  it('shows more of the gap the cursor is in at each hint, and rates a gap found so Hard', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText(/Mai had a long/)
+
+    await user.click(gap(2))
+    await user.click(screen.getByRole('button', { name: 'Hint: show more of gap 2' }))
+
+    expect(gap(2)).toHaveAttribute('placeholder', 'keep u… w…')
+    expect(gap(2)).toHaveFocus()
+    expect(screen.getByText('Gap 2 starts with keep u… w…')).toHaveAttribute('aria-live', 'polite')
+
+    await user.type(gap(1), 'layover')
+    await user.type(gap(2), 'keep up with')
+    await user.click(screen.getByRole('button', { name: 'Check answers' }))
+
+    expect(await screen.findByText('Right, with a hint')).toBeInTheDocument()
+    await waitFor(() => expect(record).toHaveBeenCalled())
+    const sent = sentAnswers()
+    expect(sent.find((one) => one.wordId === 'k1')).toMatchObject({ correct: true, typo: true })
+    expect(sent.find((one) => one.wordId === 'l1')).not.toHaveProperty('typo')
+  })
+
   it('asks Penny for a story with the due words, words met before first', async () => {
     write.mockReturnValue(new Promise(() => {}))
     renderPage()

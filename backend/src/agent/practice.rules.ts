@@ -1,4 +1,7 @@
 import { countCharacters } from '../validation/max-characters.decorator'
+import { mentionsTerm, readAsked } from './answer.rules'
+import { fitsTerm, isFormOf } from './story.rules'
+import { patternParts } from './term-pattern'
 
 /**
  * The review questions the AI helper writes and grades, and how its answers are read.
@@ -10,14 +13,22 @@ import { countCharacters } from '../validation/max-characters.decorator'
  * - `translate`: a Vietnamese sentence to put into English with the word; the AI grades it.
  * - `write-sentence`: the learner writes a sentence of their own with the word; the AI grades
  *   it. Nothing is written beforehand for this one.
+ * - `answer-question`: the AI asks a short personal question that a good answer would use the
+ *   word in ("What do you do when you want to rest well before a big day?" for "get a better
+ *   night's sleep"); the learner answers in a sentence or two with it, and the AI grades that.
  */
 
 /** The kinds the helper writes beforehand (POST /api/agent/practice-questions). */
-export const WRITTEN_KINDS = ['context-blank', 'pick-usage', 'translate'] as const
+export const WRITTEN_KINDS = [
+  'context-blank',
+  'pick-usage',
+  'translate',
+  'answer-question',
+] as const
 export type WrittenKind = (typeof WRITTEN_KINDS)[number]
 
 /** The kinds the helper grades (POST /api/agent/grade-sentence). */
-export const GRADED_KINDS = ['translate', 'write-sentence'] as const
+export const GRADED_KINDS = ['translate', 'write-sentence', 'answer-question'] as const
 export type GradedKind = (typeof GRADED_KINDS)[number]
 
 /** How a sentence was judged: right, right but for a small slip, or wrong. */
@@ -48,6 +59,7 @@ export const PRACTICE_MESSAGES = {
   answerNotText: 'The sentence must be text.',
   answerTooLong: `The sentence must be at most ${PRACTICE_LIMITS.sentenceMax} characters.`,
   sourceRequired: 'A translation needs the Vietnamese sentence it translates (source).',
+  questionRequired: 'An answer needs the question it answers (source).',
   sourceNotText: 'The Vietnamese sentence must be text.',
   sourceTooLong: `The Vietnamese sentence must be at most ${PRACTICE_LIMITS.sentenceMax} characters.`,
   /** 502: the AI answered, but not with something usable. */
@@ -82,6 +94,14 @@ export type WrittenQuestion =
       /** A good English translation that uses the word, shown after the answer. */
       reference: string
     }
+  | {
+      wordId: string
+      kind: 'answer-question'
+      /** The question to answer, in English, without the word in it. */
+      question: string
+      /** A short answer that uses the word, shown after the learner's. */
+      sample: string
+    }
 
 /** How the helper judged a sentence the learner wrote. */
 export interface SentenceGrade {
@@ -107,13 +127,15 @@ function normalise(value: string): string {
 }
 
 /**
- * `sentence` cut at every place `answer` stands, ignoring case. Null when the answer is not
- * in the sentence, or the sentence is nothing but the answer.
+ * `sentence` cut at every place `answer` stands as whole words, ignoring case: "meet" is cut
+ * out of "to meet the", never out of "meeting". Null when the answer is not in the sentence,
+ * or the sentence is nothing but the answer.
  */
 export function cutAt(sentence: string, answer: string): string[] | null {
   const needle = answer.normalize('NFC').trim()
   if (needle === '') return null
-  const pattern = new RegExp(needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu')
   const parts = sentence.normalize('NFC').split(pattern)
   if (parts.length < 2 || !/\p{L}/u.test(parts.join(''))) return null
   return parts
@@ -135,6 +157,13 @@ export interface AskedItem {
   kind: WrittenKind
   /** The learner's own example, which a context-blank sentence must not repeat. */
   example: string | null
+  /** The word as noted: a pattern's gap may hold only its fixed words (see `fitsTerm`). */
+  term: string
+  /**
+   * The word's key words (see words/word-focus.ts): when it has some, the gap holds only them,
+   * in the form the sentence needs, and the rest of the phrase stays in the sentence.
+   */
+  focus?: string | null
 }
 
 /**
@@ -185,6 +214,12 @@ function readOne(
       const answer = text(raw.answer, sentenceMax)
       // A sentence the learner already knows by heart tests nothing.
       if (item.example !== null && normalise(sentence) === normalise(item.example)) return null
+      // With key words, the gap holds only them ("met" for "meet" in "meet hygiene standards").
+      // A pattern word's gap holds only its fixed words, never what the sentence put in its
+      // slots. Other words are not checked here: an irregular form ("went") is a fair gap.
+      if (item.focus) {
+        if (!isFormOf(answer, item.focus)) return null
+      } else if (patternParts(item.term) !== null && !fitsTerm(answer, item.term)) return null
       const parts = cutAt(sentence, answer)
       return parts ? { wordId: item.wordId, kind: 'context-blank', parts, answer } : null
     }
@@ -218,6 +253,14 @@ function readOne(
       const reference = text(raw.reference, sentenceMax)
       if (vietnamese === '' || reference === '') return null
       return { wordId: item.wordId, kind: 'translate', vietnamese, reference }
+    }
+
+    case 'answer-question': {
+      // The sample answer comes in `reference`, the field a translation's answer uses.
+      const question = readAsked(raw.question)
+      const sample = text(raw.reference, sentenceMax)
+      if (question === null || sample === '' || mentionsTerm(question, item.term)) return null
+      return { wordId: item.wordId, kind: 'answer-question', question, sample }
     }
   }
 }

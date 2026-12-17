@@ -8,6 +8,7 @@ import { wordsApi } from '../../api/words.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { PeekingMascot } from '../../components/PeekingMascot.tsx'
 import { StoryReviewLink } from '../../components/StoryReviewLink.tsx'
+import { TalkReviewLink } from '../../components/TalkReviewLink.tsx'
 import { primaryButton } from '../../components/styles.ts'
 import { countLabel } from '../../components/word-list/filters.ts'
 import { FailedState } from '../../components/word-list/States.tsx'
@@ -599,7 +600,10 @@ function ReviewSession({
       <Progress intro={intro} done={done} total={session.total} />
       {/* Another way through the same words, offered before the first answer. */}
       {mode === 'due' && scope.kind === 'all' && done === 0 && (
-        <StoryReviewLink due={deck.length} className="mt-4 self-start" />
+        <div className="mt-4 flex flex-wrap gap-3">
+          <StoryReviewLink due={deck.length} />
+          <TalkReviewLink due={deck.length} />
+        </div>
       )}
 
       {/* Quiet: the review goes on, and the answers are kept until they are saved. */}

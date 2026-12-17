@@ -43,13 +43,14 @@ const STAMP_TIME = 450
 const SAVED_NOTE_TIME = 4000
 
 /** The fields "Fill with Penny" can write, in the order they are named. */
-type FillField = 'meaning' | 'example' | 'ipa' | 'partOfSpeech'
-const FILL_FIELDS: FillField[] = ['meaning', 'example', 'ipa', 'partOfSpeech']
+type FillField = 'meaning' | 'example' | 'ipa' | 'partOfSpeech' | 'focus'
+const FILL_FIELDS: FillField[] = ['meaning', 'example', 'ipa', 'partOfSpeech', 'focus']
 const FILL_NAMES: Record<FillField, string> = {
   meaning: 'meaning',
   example: 'example',
   ipa: 'pronunciation',
   partOfSpeech: 'part of speech',
+  focus: 'key words',
 }
 
 /** True for a field "Fill with Penny" can write. */
@@ -70,6 +71,8 @@ function proposalOf(fill: WordFill): Pick<WordFormValues, FillField> {
     example: fill.example.trim(),
     ipa: fill.ipa.trim(),
     partOfSpeech: fill.partOfSpeech,
+    // Only for a phrase: a single word is its own key word.
+    focus: fill.focus?.trim() ?? '',
   }
 }
 
@@ -606,6 +609,8 @@ export function WordForm({
   )
 
   const duplicateNotice = duplicate && <DuplicateNotice word={duplicate} />
+  // Key words matter only for a phrase; the field stays while it holds something.
+  const showKeyWords = values.term.trim().includes(' ') || values.focus.trim() !== ''
 
   if (compact) {
     return (
@@ -629,6 +634,14 @@ export function WordForm({
             inputClassName="text-base"
           />
           {pennyFill}
+          {showKeyWords && (
+            <TextField
+              {...textField('focus')}
+              {...KEY_WORDS_FIELD}
+              compact
+              inputClassName="text-base"
+            />
+          )}
           <div className="grid grid-cols-1 gap-4 min-[26rem]:grid-cols-2">
             <TextField
               {...textField('ipa')}
@@ -790,6 +803,9 @@ export function WordForm({
             labelClassName="md:pt-2.5"
           />
           {pennyFill && <div className="-mt-4 md:-mt-6 md:pl-57">{pennyFill}</div>}
+          {showKeyWords && (
+            <TextField {...textField('focus')} {...KEY_WORDS_FIELD} inputClassName="text-lg" />
+          )}
           <TextField
             {...textField('ipa')}
             label="Pronunciation"
@@ -883,6 +899,15 @@ const NOTES_FIELD = {
   placeholder: 'a memory trick, words it goes with, where you met it',
   max: WORD_LIMITS.notesMax,
   multiline: true,
+  optional: true,
+}
+
+/** What the key words field looks like in both forms. */
+const KEY_WORDS_FIELD = {
+  label: 'Key words',
+  hint: 'The part of the phrase you most need to remember, such as “meet” in “meet hygiene standards”. Review gaps ask only for it. Leave it empty and Penny picks it before your review.',
+  placeholder: 'the words to practise',
+  max: WORD_LIMITS.focusMax,
   optional: true,
 }
 

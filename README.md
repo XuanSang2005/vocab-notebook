@@ -233,7 +233,8 @@ shapes are understood:
   may contain the separator, since everything after the first one is the definition).
 - **CSV with a header row:** columns named `term` (or `word`, `front`), `meaning` (or
   `definition`, `back`), `example`, `ipa` (or `pronunciation`), `partOfSpeech` (or `pos`),
-  `tags` and `notes`, in any order and case. Fields follow RFC 4180: quote a field to put the
+  `tags`, `notes` and `focus` (or `key words`), in any order and case. Key words that are not
+  words of the term are left out, with a warning. Fields follow RFC 4180: quote a field to put the
   separator, line breaks or doubled quotes (`""`) in it. Tags are split at commas or semicolons
   when the cell has any, otherwise at spaces. Other columns are left out.
 
@@ -292,6 +293,82 @@ word used exactly once, in a form of the word, not written anywhere else in the 
 length of 50 to 130 words. A passage that fails is asked for once more; after that the page
 says Penny could not write one and offers the usual review, as it does when Penny is
 unavailable.
+
+## Key words of a phrase
+
+Most notebook entries are phrases ("meet hygiene standards", "a clear career path"), and what
+a learner must remember in one is usually a single part: the partner verb (**meet**, not
+"reach"), the adjective (a **clear** career path), the preposition (give someone credit
+**for**). A word can carry those **key words** (`words.focus`): one to three words of its term,
+side by side, as the term writes them. The server checks them on save
+(`backend/src/words/word-focus.ts`) and drops them when the term changes and they no longer
+fit; the frontend reads them the same way (`frontend/src/types/focus.ts`).
+
+- **Every typed gap asks for the key words only**, the rest of the phrase left in the sentence:
+  Penny's `context-blank` sentence and the story (`failed to ____ hygiene standards`,
+  answer "met"), the learner's own example (`fill-blank`), and `type-term`, which shows the
+  meaning and the phrase with its key words left out. Penny is told the key words and the
+  server accepts only a gap that is a form of them. A typed answer is graded against what the
+  gap holds; the whole phrase typed around it counts as right, the key words in another form
+  as a slip (`frontend/src/pages/review/focus.ts`). A word without key words is asked for
+  whole, as before (a pattern word for its longest fixed part).
+- **Penny fills them in.** When the app opens, before writing the next review's questions,
+  `POST /api/agent/word-focus` has her pick and save key words for up to 30 due phrases that
+  have none (`backend/src/agent/focus.*`, `frontend/src/pages/review/keyWords.ts`). An answer
+  that is not words of the term, or is a slot such as "someone", is dropped. "Fill with Penny"
+  suggests them too.
+- **The learner can change them**: the word form's "Key words" field (shown once the term is a
+  phrase), highlighted in the term on the word's page, and the CSV's `focus` column.
+
+Run `npm run migration:run` after pulling this: it adds `words.focus`.
+
+## Hints
+
+Every typed gap (`context-blank`, `fill-blank`, `type-term` and the story's gaps) has a
+**Hint** button. Each press shows a little more in the hint line under the question (announced
+to screen readers): for an answer of several words, one more whole word ("kept u… w…"); for a
+single word, one more letter, up to half of it ("me…" for "meet"). In a story it helps with the
+gap the cursor is in. A right answer after any hint is sent like a spelling slip (`typo: true`,
+the field `POST /api/reviews` already takes), so FSRS rates it Hard at most
+(`frontend/src/pages/review/hints.ts`).
+
+## Penny's questions in the usual review
+
+A word met before is asked with Penny's kinds (`frontend/src/pages/review/plan.ts`), which take
+turns in an order shuffled once per review, each kind's turns spread evenly:
+
+| Level                               | Kinds (weight)                                                                  |
+| ----------------------------------- | ------------------------------------------------------------------------------- |
+| learning (still on its first steps) | context-blank 1, pick-usage 1, translate 1                                      |
+| review (learned)                    | translate 2, write-sentence 1, answer-question 1, context-blank 1, pick-usage 1 |
+
+So a learned word is translated from Vietnamese a third of the time: most words are phrases,
+and Penny writes the Vietnamese sentence so that the exact phrase is the natural way to say it.
+Any natural translation that uses the phrase correctly is right, even when its other words
+differ from Penny's. In **answer-question**, Penny asks a short question about the learner's
+life ("What do you do when you want to rest well before an important day?") without the word
+in it, and the learner answers in a sentence or two with it. Translate and answer-question are
+written ahead (`POST /api/agent/practice-questions`) and graded by Penny
+(`POST /api/agent/grade-sentence`); when she cannot write one, the word is asked the app's own
+way, and when she cannot grade, the learner can try again or judge it themselves. A graded
+answer is Good when right (whatever the speed), Hard with a small slip, Again when wrong.
+
+## Talk with Penny
+
+Beside the story, the review page (before the first answer) and the home page's "Due today"
+panel offer **Talk with Penny** (`/app/review/talk`) when at least four words are due. The page
+takes 4 to 8 due words, of one topic when one has at least four due (words met before first,
+as for a story), and Penny asks two to four short questions (`POST /api/agent/talk`), each to
+be answered with two or three of them, shown as "Use: …". She grades each answer word by word
+(`POST /api/agent/talk/grade`): used well, a small slip, or wrong or left out, with a note in
+Vietnamese, a note on the whole answer and a better version. Each word is saved as one
+`talk-answer` answer, rated like the other written answers.
+
+The server checks Penny's questions before sending them (`backend/src/agent/talk.rules.ts`):
+every word in exactly one question, two or three words to a question, only words asked about,
+no word written out in a question, and bounded lengths. A set that fails is asked for once
+more; then the page says Penny could not think of questions and offers the usual review, as it
+does when Penny is unavailable. A grade must judge every word of its question exactly once.
 
 ## Project structure
 
@@ -395,8 +472,10 @@ vocab-notebook/
 │       ├── agent/            Penny, the helper: POST /api/agent/chat, /api/agent/check-word
 │       │                     and /api/agent/fill-word (suggests a word's Vietnamese meaning,
 │       │                     example, IPA and part of speech), and /api/agent/story (a short
-│       │                     story with the due words, story.*.ts), answered by Claude (needs
-│       │                     ANTHROPIC_API_KEY in backend/.env). POST /api/agent/memory-aid
+│       │                     story with the due words, story.*.ts), /api/agent/talk and
+│       │                     /api/agent/talk/grade ("Talk with Penny", talk.*.ts),
+│       │                     answered by Claude (needs ANTHROPIC_API_KEY in backend/.env).
+│       │                     POST /api/agent/memory-aid
 │       │                     suggests a memory trick, the word's real parts (left empty
 │       │                     rather than made up) and collocations (memory-aid.*.ts)
 │       ├── reminders/        Review reminders (Web Push): GET /api/reminders/key, PUT and

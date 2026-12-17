@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react'
-import { gradeSentence, type SentenceGrade } from '../../api/agent.ts'
+import { gradeSentence, type GradedKind, type SentenceGrade } from '../../api/agent.ts'
 import { NotePaper } from '../../components/NotePaper.tsx'
 import { field, primaryButton, quietButton } from '../../components/styles.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
@@ -7,7 +7,21 @@ import type { Question } from './quiz.ts'
 import { promptStyle, rightText, TASKS, wrongText } from './card.ts'
 import { sheetFrame, type Outcome } from './QuestionCard.tsx'
 
-type SentenceQuestion = Extract<Question, { kind: 'translate' | 'write-sentence' }>
+type SentenceQuestion = Extract<Question, { kind: GradedKind }>
+
+/** What a graded answer answers, sent to Penny with it: the Vietnamese sentence, or her question. */
+function sourceOf(question: SentenceQuestion): { source?: string } {
+  if (question.kind === 'translate') return { source: question.vietnamese }
+  if (question.kind === 'answer-question') return { source: question.question }
+  return {}
+}
+
+/** What the answer box asks for, by the kind. */
+const PLACEHOLDERS: Record<GradedKind, string> = {
+  translate: 'Write it in English',
+  'write-sentence': 'Write your sentence',
+  'answer-question': 'Answer in a sentence or two',
+}
 
 interface SentenceCardProps {
   question: SentenceQuestion
@@ -33,7 +47,8 @@ type Stage =
 
 /**
  * A question where the learner writes a whole sentence with the word: a translation of
- * Penny's Vietnamese sentence, or a sentence of their own. Penny grades it: right, right but
+ * Penny's Vietnamese sentence, a sentence of their own, or an answer to Penny's question.
+ * Penny grades it: right, right but
  * for a small slip (which counts like a spelling slip: the word comes back a little sooner),
  * or wrong, with a short note and a better version. When she cannot be reached, the learner
  * can try again or say themselves whether they got it right.
@@ -65,7 +80,7 @@ export function SentenceCard({
         wordId: word.id,
         kind: question.kind,
         answer: sentence,
-        ...(question.kind === 'translate' ? { source: question.vietnamese } : {}),
+        ...sourceOf(question),
       })
       setStage({ name: 'graded', grade })
     } catch (error) {
@@ -129,6 +144,13 @@ export function SentenceCard({
               Use <span className="font-semibold text-grape">{word.term}</span> in your translation.
             </p>
           </>
+        ) : question.kind === 'answer-question' ? (
+          <>
+            <h2 className={promptStyle}>{question.question}</h2>
+            <p className="mt-4 text-ink/80">
+              Use <span className="font-semibold text-grape">{word.term}</span> in your answer.
+            </p>
+          </>
         ) : (
           <>
             <h2 className={promptStyle}>{word.term}</h2>
@@ -141,10 +163,8 @@ export function SentenceCard({
 
       <form onSubmit={submit} className="mt-8 flex flex-col gap-3">
         <textarea
-          aria-label="Your sentence"
-          placeholder={
-            question.kind === 'translate' ? 'Write it in English' : 'Write your sentence'
-          }
+          aria-label={question.kind === 'answer-question' ? 'Your answer' : 'Your sentence'}
+          placeholder={PLACEHOLDERS[question.kind]}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
@@ -251,7 +271,10 @@ export function SentenceCard({
   )
 }
 
-/** The word in full, and for a translation a good translation of Penny's sentence. */
+/**
+ * The word in full, with a good translation of Penny's sentence for a translation, a sample
+ * answer for her question, or else the learner's own example.
+ */
 function WordBox({ question }: { question: SentenceQuestion }) {
   const { word } = question
   return (
@@ -266,6 +289,11 @@ function WordBox({ question }: { question: SentenceQuestion }) {
         <p className="mt-1.5 wrap-anywhere">
           <span className="text-sm text-ink/70">One way to say it: </span>
           <span className="font-hand text-lg leading-tight text-grape">{question.reference}</span>
+        </p>
+      ) : question.kind === 'answer-question' ? (
+        <p className="mt-1.5 wrap-anywhere">
+          <span className="text-sm text-ink/70">One way to answer: </span>
+          <span className="font-hand text-lg leading-tight text-grape">{question.sample}</span>
         </p>
       ) : (
         word.example && (

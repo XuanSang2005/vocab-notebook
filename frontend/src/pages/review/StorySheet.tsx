@@ -14,9 +14,11 @@ import { primaryButton, quietButton } from '../../components/styles.ts'
 import { paths } from '../../routes.ts'
 import { timeUntil, type ReviewResult } from '../../types/review.ts'
 import type { Word } from '../../types/word.ts'
-import { firstLetters, rightText, wrongText } from './card.ts'
+import { rightText, wrongText } from './card.ts'
+import { HintButton } from './HintButton.tsx'
+import { hintAt, hintLevels } from './hints.ts'
 import { deliver, recordAnswer, type RecordedAnswer } from './progress.ts'
-import { sheetFrame } from './QuestionCard.tsx'
+import { sheetFrame, TermWithKeyWords } from './QuestionCard.tsx'
 import type { TypedGrade } from './spelling.ts'
 import { blanksOf, forgetStory, gradeBlank, STORY_KIND, type Blank } from './story.ts'
 
@@ -49,6 +51,8 @@ interface Checked {
   grades: TypedGrade[]
   /** What was typed in each gap, trimmed. */
   given: string[]
+  /** For each gap, whether a hint was used on it. */
+  hinted: boolean[]
   /** The answers sent to the server, one per gap. */
   answers: RecordedAnswer[]
 }
@@ -67,6 +71,12 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
   const [checked, setChecked] = useState<Checked | null>(null)
   const [saving, setSaving] = useState<'sending' | 'saved' | 'failed'>('sending')
   const [comebacks, setComebacks] = useState<Record<string, ReviewResult>>({})
+  /** How many times "Hint" was pressed for each gap (see hints.ts). */
+  const [hints, setHints] = useState<number[]>(() => blanks.map(() => 0))
+  /** The gap the cursor is in, or was in last: the one "Hint" helps with. */
+  const [lastGap, setLastGap] = useState<number | null>(null)
+  /** What the latest hint said, for screen readers and as a reminder once typing starts. */
+  const [hintNote, setHintNote] = useState('')
 
   /** Milliseconds spent in each box so far, and the box the focus is in, since when. */
   const spent = useRef<number[]>(blanks.map(() => 0))
@@ -75,6 +85,7 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
 
   function enter(index: number) {
     focused.current = { index, since: Date.now() }
+    setLastGap(index)
   }
   function leave() {
     const now = focused.current
@@ -105,6 +116,7 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
     const grades = blanks.map((blank, index) =>
       gradeBlank(given[index] ?? '', blank.word, blank.answer, pool),
     )
+    const hinted = blanks.map((_, index) => (hints[index] ?? 0) > 0)
     const answers = blanks.map((blank, index) =>
       recordAnswer(
         blank.word.id,
@@ -112,10 +124,11 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
         grades[index] !== 'wrong',
         spent.current[index] ?? 0,
         answeredAt,
-        grades[index] === 'close',
+        // A hint caps a right gap at Hard, as a slip does (see hints.ts).
+        grades[index] === 'close' || (grades[index] === 'exact' && hinted[index]!),
       ),
     )
-    setChecked({ grades, given, answers })
+    setChecked({ grades, given, hinted, answers })
     // This story has been answered: the next one with these words is a new one.
     forgetStory(words)
     send(answers)
@@ -130,14 +143,34 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
 
   const blankAt = new Map(blanks.map((blank, index) => [blank.segment, index]))
   const empty = drafts.every((draft) => draft.trim() === '')
+  /** The gap "Hint" helps with: the one the cursor is or was in, else the first empty one. */
+  const hintGap =
+    lastGap ??
+    Math.max(
+      0,
+      drafts.findIndex((draft) => draft.trim() === ''),
+    )
+  const hintBlank = blanks[hintGap]
+  const moreHints =
+    hintBlank !== undefined && (hints[hintGap] ?? 0) < hintLevels(hintBlank.answer) - 1
+
+  /** Shows one more step of the hint for `hintGap`, says so, and goes back to its box. */
+  function giveHint() {
+    if (!hintBlank || !moreHints) return
+    const level = (hints[hintGap] ?? 0) + 1
+    setHints((now) => now.map((count, at) => (at === hintGap ? level : count)))
+    setHintNote(`Gap ${hintGap + 1} starts with ${hintAt(hintBlank.answer, level)}`)
+    boxes.current[hintGap]?.focus()
+  }
 
   if (!checked) {
     return (
       <Sheet>
         <p className="font-hand text-xl leading-none text-grape">fill in the gaps</p>
         <p className="mt-3 text-sm text-ink/70">
-          Each gap is one of your words, in the form the sentence needs. The letters in the box are
-          how it starts. Leave a gap empty if the word won’t come.
+          Each gap is one of your words, or the key words of a phrase, in the form the sentence
+          needs. The letters in the box are how it starts; “Hint” shows more of the gap you are in.
+          Leave a gap empty if the word won’t come.
         </p>
         <form onSubmit={check} className="mt-6">
           <p className="text-lg leading-[2.6] wrap-anywhere md:text-xl md:leading-[2.6]">
@@ -145,7 +178,7 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
               const index = blankAt.get(place)
               if (segment.type === 'text') return <span key={place}>{segment.text}</span>
               if (index === undefined) return null
-              const hint = firstLetters(segment.answer)
+              const hint = hintAt(segment.answer, hints[index] ?? 0)
               const draft = drafts[index] ?? ''
               return (
                 <input
@@ -176,10 +209,19 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
               )
             })}
           </p>
+          {/* Always in the page, so screen readers announce each new hint. */}
+          <p aria-live="polite" className={hintNote ? 'mt-4 text-sm text-ink/70' : undefined}>
+            {hintNote}
+          </p>
           <div className="mt-7 flex flex-wrap gap-3">
             <button type="submit" disabled={empty} className={`${primaryButton} min-h-11`}>
               Check answers
             </button>
+            <HintButton
+              label={`Hint: show more of gap ${hintGap + 1}`}
+              disabled={!moreHints}
+              onHint={giveHint}
+            />
             {/* Like "I don't know" on the other questions: every gap left empty counts as wrong. */}
             {empty && (
               <button type="button" onClick={check} className={`${quietButton} min-h-11`}>
@@ -233,6 +275,7 @@ export function StorySheet({ story, words, pool, onAnother }: StorySheetProps) {
               blank={blank}
               grade={checked.grades[index]!}
               given={checked.given[index]!}
+              hinted={checked.hinted[index]!}
               comeback={comebacks[blank.word.id]}
             />
           ))}
@@ -355,17 +398,22 @@ function WordResult({
   blank,
   grade,
   given,
+  hinted,
   comeback,
 }: {
   blank: Blank
   grade: TypedGrade
   given: string
+  /** True when a hint was used on this gap. */
+  hinted: boolean
   comeback: ReviewResult | undefined
 }) {
   const { word } = blank
   const verdict =
     grade === 'exact'
-      ? null
+      ? hinted
+        ? 'Right, with a hint'
+        : null
       : grade === 'close'
         ? `Almost: you wrote “${given}”`
         : given === ''
@@ -383,7 +431,7 @@ function WordResult({
         </span>
         <span className="font-display text-lg tracking-tight wrap-anywhere">
           <Link to={paths.word(word.id)} className="hover:text-grape hover:underline">
-            {word.term}
+            <TermWithKeyWords word={word} />
           </Link>
         </span>
         <SpeakButton text={word.term} />

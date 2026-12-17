@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { SpeakButton } from '../../components/SpeakButton.tsx'
 import { partOfSpeechLabel } from '../../components/word-form/partOfSpeech.ts'
 import { paths } from '../../routes.ts'
+import { splitAtFocus } from '../../types/focus.ts'
 import { TOPIC_TONES, type Topic } from '../../types/topic.ts'
 import type { Word } from '../../types/word.ts'
 import { Sheet } from './Sheet.tsx'
@@ -35,6 +36,9 @@ interface WordSheetProps {
  */
 export function WordSheet({ word, topic }: WordSheetProps) {
   const added = formatDate(word.createdAt)
+  // The key words of a phrase, highlighted in the term: what its review gaps ask for.
+  const keyWords = word.focus ? splitAtFocus(word.term, word.focus) : null
+  const showKeyWords = keyWords !== null && keyWords.focus !== word.term.trim()
   // Tags filter the list this word lives in: its topic, or the words without one.
   const listPath = word.topicId ? paths.topic(word.topicId) : paths.unsorted
 
@@ -65,13 +69,23 @@ export function WordSheet({ word, topic }: WordSheetProps) {
         {/* `wrap-anywhere` lets a long term with no spaces break instead of leaving the sheet. */}
         <div className="mt-2 flex items-start gap-2">
           <h1 className="min-w-0 font-display text-3xl leading-tight tracking-tight wrap-anywhere md:text-4xl">
-            {word.term}
+            {showKeyWords ? (
+              <>
+                {keyWords.before}
+                <mark className="rounded-md bg-butter px-1 text-inherit underline decoration-grape/60 decoration-2 underline-offset-[6px]">
+                  {keyWords.focus}
+                </mark>
+                {keyWords.after}
+              </>
+            ) : (
+              word.term
+            )}
           </h1>
           {/* Hear the word, at normal speed or slowly. Hidden where the browser cannot speak. */}
           <SpeakButton text={word.term} size="md" withSlow className="md:mt-0.5" />
         </div>
 
-        {(word.ipa || word.partOfSpeech) && (
+        {(word.ipa || word.partOfSpeech || showKeyWords) && (
           <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {word.partOfSpeech && (
               <span className="rounded-full bg-lilac/60 px-2.5 py-0.5 text-sm font-medium text-grape">
@@ -83,6 +97,11 @@ export function WordSheet({ word, topic }: WordSheetProps) {
               <span className="text-lg wrap-anywhere text-ink-soft">
                 <span className="sr-only">Pronunciation: </span>
                 {word.ipa}
+              </span>
+            )}
+            {showKeyWords && (
+              <span className="text-sm text-ink-soft">
+                Key words: <strong className="font-medium text-ink">{keyWords.focus}</strong>
               </span>
             )}
           </p>

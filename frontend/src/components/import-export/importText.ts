@@ -1,3 +1,4 @@
+import { focusInTerm } from '../../types/focus.ts'
 import type { Topic } from '../../types/topic.ts'
 import { PARTS_OF_SPEECH, WORD_LIMITS, type PartOfSpeech, type Word } from '../../types/word.ts'
 import { normaliseTerm } from '../word-form/duplicates.ts'
@@ -9,7 +10,8 @@ import { detectSeparator, parseDelimited, type Separator } from './delimited.ts'
  *
  * Two shapes of text are understood:
  * - **A header row** naming the columns (term, meaning, example, ipa, partOfSpeech, tags,
- *   notes, or the other names in COLUMN_NAMES), as a spreadsheet or this app's CSV export has.
+ *   notes, focus, or the other names in COLUMN_NAMES), as a spreadsheet or this app's CSV
+ *   export has.
  * - **Cards** with no header: the term, a separator, then the meaning, one card per line, as
  *   Quizlet exports a set.
  */
@@ -21,7 +23,8 @@ export const IMPORT_MAX = 500
 export type SeparatorChoice = 'auto' | Separator
 
 /** The fields of a word a column can fill. */
-export type ImportField = 'term' | 'meaning' | 'example' | 'ipa' | 'partOfSpeech' | 'tags' | 'notes'
+export type ImportField =
+  'term' | 'meaning' | 'example' | 'ipa' | 'partOfSpeech' | 'tags' | 'notes' | 'focus'
 
 /**
  * The names a header may give each column, written as `headerKey` makes them: lower case,
@@ -35,6 +38,7 @@ const COLUMN_NAMES: Record<ImportField, string[]> = {
   partOfSpeech: ['partofspeech', 'pos', 'wordclass', 'class'],
   tags: ['tags', 'tag'],
   notes: ['notes', 'note', 'mnemonic', 'comment', 'comments'],
+  focus: ['focus', 'keywords', 'keyword'],
 }
 
 /** A header cell as it is looked up in COLUMN_NAMES. */
@@ -63,6 +67,8 @@ export interface ImportWord {
   ipa: string | null
   partOfSpeech: PartOfSpeech | null
   notes: string | null
+  /** The key words of a phrase, as the term writes them. Left out when none are given. */
+  focus?: string
   tags: string[]
 }
 
@@ -170,6 +176,14 @@ function toRow(line: number, cells: Partial<Record<ImportField, string>>): Impor
     partOfSpeech,
     notes: orNull(text('notes')),
     tags: readTags(text('tags'), warnings),
+  }
+
+  // Key words that are not words of the term would be refused by the server: left out.
+  const writtenFocus = text('focus')
+  if (writtenFocus !== '' && word.term !== '') {
+    const focus = focusInTerm(word.term, writtenFocus)
+    if (focus) word.focus = focus
+    else warnings.push(`The key words “${writtenFocus}” are not words of the term: left out.`)
   }
 
   if (word.term === '') problems.push('No term.')

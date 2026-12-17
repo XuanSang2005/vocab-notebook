@@ -1,6 +1,7 @@
-import type { WrittenKind, WrittenQuestion } from '../../api/agent.ts'
+import type { GradedKind, WrittenKind, WrittenQuestion } from '../../api/agent.ts'
 import { isSpeechSupported } from '../../hooks/useSpeech.ts'
 import type { Word } from '../../types/word.ts'
+import { blankKeyWords, gapAnswer, gradeGap } from './focus.ts'
 import { gradeTyped, type TypedGrade } from './spelling.ts'
 
 /** Returns a number from 0 up to, not including, 1. `Math.random` unless a test passes its own. */
@@ -37,11 +38,19 @@ export type LocalKind = (typeof KINDS)[number]
  * - `pick-usage`: three sentences; pick the one that uses the word well.
  * - `translate`: a Vietnamese sentence; write it in English with the word. Penny grades it.
  * - `write-sentence`: write a sentence of your own with the word. Penny grades it.
+ * - `answer-question`: Penny asks a short question about the learner's life; answer it in a
+ *   sentence or two with the word. Penny grades it.
  *
  * Every kind but `write-sentence` is written beforehand (see `WrittenKind`): until it is, the
  * review holds a `pending` question in its place.
  */
-export const AI_KINDS = ['context-blank', 'pick-usage', 'translate', 'write-sentence'] as const
+export const AI_KINDS = [
+  'context-blank',
+  'pick-usage',
+  'translate',
+  'write-sentence',
+  'answer-question',
+] as const
 
 export type AiKind = (typeof AI_KINDS)[number]
 
@@ -49,12 +58,17 @@ export type Kind = LocalKind | AiKind
 
 /** True for the kinds Penny writes beforehand. */
 export function isWrittenKind(kind: Question['kind']): kind is WrittenKind {
-  return kind === 'context-blank' || kind === 'pick-usage' || kind === 'translate'
+  return (
+    kind === 'context-blank' ||
+    kind === 'pick-usage' ||
+    kind === 'translate' ||
+    kind === 'answer-question'
+  )
 }
 
 /** True for the kinds where the learner writes a sentence and Penny grades it. */
-export function isGradedKind(kind: Question['kind']): kind is 'translate' | 'write-sentence' {
-  return kind === 'translate' || kind === 'write-sentence'
+export function isGradedKind(kind: Question['kind']): kind is GradedKind {
+  return kind === 'translate' || kind === 'write-sentence' || kind === 'answer-question'
 }
 
 /**
@@ -70,8 +84,12 @@ export type Question =
   | { kind: 'type-term' | 'listen-type'; word: Word }
   /** `letters` is the term in lower case with the letters of each of its words mixed up. */
   | { kind: 'unscramble'; word: Word; letters: string }
-  /** `parts` is the example cut at each place the term stood: a blank goes between them. */
-  | { kind: 'fill-blank'; word: Word; parts: string[] }
+  /**
+   * `parts` is the example cut at each place the term stood: a blank goes between them.
+   * `answer` is what the blank holds when it is only the word's key words (see focus.ts), as
+   * the example writes them; left out, the blank holds the whole term.
+   */
+  | { kind: 'fill-blank'; word: Word; parts: string[]; answer?: string }
   /** `options` holds `word` and a few others, in the order to show them. */
   | { kind: 'choose-meaning' | 'choose-term'; word: Word; options: Word[] }
   /** `shown` is the word whose meaning is on screen: `word` itself when the pair is true. */
@@ -88,6 +106,8 @@ export type Question =
   /** `vietnamese` is the sentence to translate; `reference` a good translation. */
   | { kind: 'translate'; word: Word; vietnamese: string; reference: string }
   | { kind: 'write-sentence'; word: Word }
+  /** `question` is Penny's question, in English; `sample` an answer to it that uses the word. */
+  | { kind: 'answer-question'; word: Word; question: string; sample: string }
   /** A question of kind `want` that Penny is still writing. It cannot be answered yet. */
   | { kind: 'pending'; word: Word; want: WrittenKind }
 
@@ -189,6 +209,7 @@ export function makeQuestion(
     case 'context-blank':
     case 'pick-usage':
     case 'translate':
+    case 'answer-question':
       return null
 
     case 'unscramble': {
@@ -197,6 +218,9 @@ export function makeQuestion(
     }
 
     case 'fill-blank': {
+      // Only the key words, when the word has some and the example shows them.
+      const keyWords = blankKeyWords(word.example, word)
+      if (keyWords) return { kind, word, ...keyWords }
       const parts = blankOut(word.example, word.term)
       return parts === null ? null : { kind, word, parts }
     }
@@ -283,32 +307,22 @@ export function grade(question: Question, response: Response, pool: Word[] = [])
       return response === question.word.id ? 'exact' : 'wrong'
     case 'pick-usage':
       return response === String(question.answer) ? 'exact' : 'wrong'
+    // The gaps: the words the gap holds (the key words, or the whole term), as it uses them.
     case 'context-blank':
-      return typeof response === 'string' ? gradeInContext(question, response, pool) : 'wrong'
+    case 'fill-blank':
+    case 'type-term':
+      return typeof response === 'string'
+        ? gradeGap(response, question.word, gapAnswer(question)!, pool)
+        : 'wrong'
     // Penny grades these (see SentenceCard), and a pending question cannot be answered.
     case 'translate':
     case 'write-sentence':
+    case 'answer-question':
     case 'pending':
       return 'wrong'
     default:
       return typeof response === 'string' ? gradeTyped(response, question.word, pool) : 'wrong'
   }
-}
-
-/**
- * A typed answer to a `context-blank` question: right when it is the word as the sentence
- * uses it ("kept up with"). The word in another form ("keep up with" where the sentence needs
- * "kept up with") is right but for a slip, like a spelling mistake.
- */
-function gradeInContext(
-  question: Extract<Question, { kind: 'context-blank' }>,
-  response: string,
-  pool: Word[],
-): TypedGrade {
-  const { word, answer } = question
-  const inSentence = gradeTyped(response, { ...word, term: answer }, pool)
-  if (inSentence !== 'wrong') return inSentence
-  return gradeTyped(response, word, pool) === 'wrong' ? 'wrong' : 'close'
 }
 
 /** A question Penny wrote, about `word`, ready to ask. */
@@ -325,6 +339,8 @@ export function fromWritten(word: Word, written: WrittenQuestion): Question {
         vietnamese: written.vietnamese,
         reference: written.reference,
       }
+    case 'answer-question':
+      return { kind: 'answer-question', word, question: written.question, sample: written.sample }
   }
 }
 

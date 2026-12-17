@@ -138,6 +138,26 @@ describe('ratingFor (how a quiz answer becomes an FSRS rating)', () => {
     ],
     ['wrong translation is Again', { correct: false, kind: 'translate', ms: 20_000 }, Rating.Again],
     [
+      'right answer to Penny’s question is Good, even a slow one (writing takes time)',
+      { correct: true, kind: 'answer-question', ms: 60_000 },
+      Rating.Good,
+    ],
+    [
+      'a word used with a small slip in a Talk with Penny answer is Hard',
+      { correct: true, kind: 'talk-answer', ms: 3000, typo: true },
+      Rating.Hard,
+    ],
+    [
+      'a word used right in a Talk with Penny answer is Good, even a slow one',
+      { correct: true, kind: 'talk-answer', ms: 60_000 },
+      Rating.Good,
+    ],
+    [
+      'a word missing from a Talk with Penny answer is Again',
+      { correct: false, kind: 'talk-answer', ms: 30_000 },
+      Rating.Again,
+    ],
+    [
       'a kind named like a built-in property counts as recognition',
       { correct: true, kind: 'constructor', ms: 4000 },
       Rating.Good,

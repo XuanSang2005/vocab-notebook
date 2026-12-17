@@ -65,6 +65,10 @@ describe('DueToday', () => {
       'href',
       '/app/review/story',
     )
+    expect(screen.getByRole('link', { name: 'Talk with Penny' })).toHaveAttribute(
+      'href',
+      '/app/review/talk',
+    )
   })
 
   it('does not offer a story with fewer than four words to review', async () => {
@@ -73,6 +77,7 @@ describe('DueToday', () => {
 
     expect(await screen.findByRole('link', { name: 'Review now' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Review with a story' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Talk with Penny' })).not.toBeInTheDocument()
   })
 
   it('offers the new words when none is due', async () => {
