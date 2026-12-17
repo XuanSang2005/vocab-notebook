@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
-import { checkSession, isSessionChecked } from '../api/auth.ts'
+import { checkSession, isSessionChecked, isSignedOutByChoice } from '../api/auth.ts'
 import { useSession } from '../hooks/useSession.ts'
 import { paths } from '../routes.ts'
 
@@ -12,6 +12,9 @@ import { paths } from '../routes.ts'
  * call answers 401, the session is forgotten (api/auth.ts) and this sends them to sign in.
  * A person it does not remember may still have a session cookie (for example just back from
  * Google), so the server is asked first.
+ *
+ * Someone who signs out from the menu goes to the plain sign-in page: the menu sends them
+ * there, but this may notice the sign-out first, and should not offer to bring them back.
  */
 export function RequireSignIn() {
   const session = useSession()
@@ -37,6 +40,7 @@ export function RequireSignIn() {
       </p>
     )
   }
+  if (isSignedOutByChoice()) return <Navigate to={paths.login} replace />
   const here = `${location.pathname}${location.search}${location.hash}`
   return <Navigate to={paths.loginThenOpen(here)} replace />
 }

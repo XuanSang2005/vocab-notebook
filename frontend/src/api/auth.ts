@@ -121,12 +121,27 @@ export function isSessionChecked(): boolean {
   return checked
 }
 
-/** Forgets who was signed in, on this browser and on the server. */
-export function signOut() {
+/**
+ * True from the moment the person signs out until someone signs in again on this page. The
+ * notebook pages then send them to the plain sign-in page, not to one that would bring them
+ * back where they were (RequireSignIn): they left on purpose.
+ */
+let signedOutByChoice = false
+
+/** True when the person signed out themselves (see `signedOutByChoice`). */
+export function isSignedOutByChoice(): boolean {
+  return signedOutByChoice
+}
+
+/**
+ * Forgets who was signed in, on this browser and on the server. The page need not wait for
+ * the server (the returned promise never rejects). If the request is lost, the cookie outlives
+ * this page and the person is signed in again the next time the app starts.
+ */
+export function signOut(): Promise<void> {
+  signedOutByChoice = true
   writeSession(null)
-  // Nothing waits for the answer. If the request is lost, the cookie outlives this page
-  // and the person is signed in again the next time the app starts.
-  void request<void>('/api/auth/sign-out', { method: 'POST' }).catch(() => {})
+  return request<void>('/api/auth/sign-out', { method: 'POST' }).catch(() => {})
 }
 
 /** The stored session exactly as saved (JSON text), or null. Read it through `useSession`. */
@@ -160,6 +175,7 @@ function remember(user: ServerUser | null) {
 }
 
 function writeSession(value: string | null) {
+  if (value !== null) signedOutByChoice = false
   // Nothing changed: no need to wake up every component that shows the session.
   if (value === readStoredSession()) return
   try {
