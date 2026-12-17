@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { setUpApiDocs } from './api-docs/api-docs'
 import { AppModule } from './app.module'
+import { serveFrontend } from './frontend/serve-frontend'
 import { JSON_BODY_LIMIT, validationPipeOptions } from './validation/validation.options'
 
 async function bootstrap() {
@@ -15,6 +16,8 @@ async function bootstrap() {
   app.useGlobalPipes(new ValidationPipe(validationPipeOptions))
   // API docs at /api/docs, outside production (see api-docs.ts).
   setUpApiDocs(app)
+  // The built frontend, when FRONTEND_DIR is set (the Docker image). Vite serves it in development.
+  serveFrontend(app, process.env.FRONTEND_DIR)
   await app.listen(process.env.PORT ?? 3000)
 }
 
