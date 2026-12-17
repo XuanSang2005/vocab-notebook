@@ -1,8 +1,8 @@
-import type { INestApplication } from '@nestjs/common'
+import { type INestApplication, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { DataSource } from 'typeorm'
-import { HealthController } from './health.controller'
+import { HEALTH_DATABASE_TIMEOUT_MS, HealthController } from './health.controller'
 
 describe('GET /health', () => {
   let app: INestApplication
@@ -10,6 +10,7 @@ describe('GET /health', () => {
 
   beforeEach(async () => {
     query.mockReset()
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {})
     const moduleRef = await Test.createTestingModule({
       controllers: [HealthController],
       // A fake database, so this test needs no running PostgreSQL.
@@ -22,6 +23,8 @@ describe('GET /health', () => {
 
   afterEach(async () => {
     await app.close()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('reports ok when the database answers', async () => {
@@ -40,5 +43,15 @@ describe('GET /health', () => {
 
     expect(response.status).toBe(503)
     expect(response.body).toEqual({ status: 'error', database: 'down' })
+  })
+
+  it('reports 503 when the database does not answer in time', async () => {
+    vi.useFakeTimers()
+    query.mockReturnValue(new Promise(() => {}))
+
+    const answer = app.get(HealthController).check()
+    const failed = expect(answer).rejects.toThrow(ServiceUnavailableException)
+    await vi.advanceTimersByTimeAsync(HEALTH_DATABASE_TIMEOUT_MS)
+    await failed
   })
 })

@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module'
 import { DatabaseModule } from './database/database.module'
 import { HealthModule } from './health/health.module'
 import { LibraryModule } from './library/library.module'
+import { LoggingModule } from './logging/logging.module'
 import { ProgressModule } from './progress/progress.module'
 import { RemindersModule } from './reminders/reminders.module'
 import { ReviewsModule } from './reviews/reviews.module'
@@ -15,6 +16,7 @@ import { WordsModule } from './words/words.module'
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    LoggingModule,
     DatabaseModule,
     HealthModule,
     AuthModule,
