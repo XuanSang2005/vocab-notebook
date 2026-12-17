@@ -1,4 +1,4 @@
-import { Column, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
+import { Column, Entity, ForeignKey, Index, PrimaryGeneratedColumn } from 'typeorm'
 import type { State } from 'ts-fsrs'
 import { Word } from '../words/word.entity'
 import type { ReviewRating } from './reviews.rules'
@@ -16,7 +16,7 @@ import type { ReviewRating } from './reviews.rules'
 @Index(['wordId', 'reviewedAt'])
 export class ReviewLog {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   /** Deleting the word deletes its history (ON DELETE CASCADE). */

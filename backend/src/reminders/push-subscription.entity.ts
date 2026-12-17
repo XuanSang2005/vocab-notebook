@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ForeignKey,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm'
 import { User } from '../auth/user.entity'
 
 /**
@@ -15,7 +22,7 @@ import { User } from '../auth/user.entity'
 @Entity('push_subscriptions')
 export class PushSubscription {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   /** Whose reminders these are. Deleting the user deletes them (ON DELETE CASCADE). */

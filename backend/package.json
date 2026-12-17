@@ -12,7 +12,8 @@
     "typeorm": "nest build && typeorm -d dist/database/data-source.js",
     "migration:generate": "npm run typeorm -- migration:generate",
     "migration:run": "npm run typeorm -- migration:run",
-    "migration:revert": "npm run typeorm -- migration:revert"
+    "migration:revert": "npm run typeorm -- migration:revert",
+    "migration:check": "npm run typeorm -- migration:generate src/database/migrations/SchemaCheck --check"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
