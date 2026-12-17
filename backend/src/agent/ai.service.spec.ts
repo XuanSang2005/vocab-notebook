@@ -1,6 +1,7 @@
 import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
+import Anthropic from '@anthropic-ai/sdk'
 import request from 'supertest'
 import { dayKeyIn } from '../progress/calendar'
 import { FakeDatabase } from '../testing/fake-database'
@@ -167,6 +168,18 @@ describe('the AI layer', () => {
         }),
         expect.objectContaining({ userId: session.user!.id, feature: 'check' }),
       ])
+    })
+
+    it('answers 503, not 500, when there is no AI key at all', async () => {
+      // What the SDK throws when backend/.env has an empty ANTHROPIC_API_KEY, as a copy of
+      // .env.example does, and the machine has no other credentials.
+      await start()
+      create.mockRejectedValue(new Anthropic.CredentialsError('No credentials found.'))
+
+      const response = await chat()
+
+      expect(response.status).toBe(503)
+      expect(response.body.message).toBe(AI_MESSAGES.unavailable)
     })
 
     it('records nothing when the AI could not answer', async () => {

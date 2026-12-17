@@ -74,6 +74,11 @@ export class AiService {
     try {
       return await this.ai.messages.create(request)
     } catch (error) {
+      if (error instanceof Anthropic.CredentialsError) {
+        // No key in backend/.env and no other credentials on the machine.
+        this.logger.error('There is no AI key. Set ANTHROPIC_API_KEY in backend/.env.')
+        throw new ServiceUnavailableException(AI_MESSAGES.unavailable)
+      }
       if (error instanceof Anthropic.AuthenticationError) {
         this.logger.error('The AI key was rejected. Check ANTHROPIC_API_KEY in backend/.env.')
         throw new ServiceUnavailableException(AI_MESSAGES.unavailable)
