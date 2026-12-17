@@ -1,11 +1,14 @@
 import { ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
+import { Logger } from 'nestjs-pino'
 import { AppModule } from './app.module'
 import { JSON_BODY_LIMIT, validationPipeOptions } from './validation/validation.options'
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  // Lines logged while the app starts wait until pino (LoggingModule) takes over.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true })
+  app.useLogger(app.get(Logger))
   // Room for an import of many words (see JSON_BODY_LIMIT).
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT })
   // Every route is served under /api, e.g. GET /api/health.
