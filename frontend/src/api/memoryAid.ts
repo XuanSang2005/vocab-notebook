@@ -34,7 +34,8 @@ const MEMORY_AID_TIMEOUT = 25_000
  * Asks Penny for memory aids for a word (POST /api/agent/memory-aid). Lives in its own file,
  * next to agent.ts, so the tests that fake agent.ts keep working without knowing about it.
  * Rejects with an `ApiError` whose message can be shown to the user: 422 when the term does
- * not look like an English word or phrase, 502 or 503 when the helper cannot answer.
+ * not look like an English word or phrase, 502 or 503 when the helper cannot answer, 429 when
+ * the learner has used Penny up for the day.
  */
 export function suggestMemoryAid(word: MemoryAidRequest): Promise<MemoryAid> {
   return request<MemoryAid>('/api/agent/memory-aid', {

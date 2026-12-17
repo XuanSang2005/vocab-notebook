@@ -3,6 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
 import { Topic } from '../topics/topic.entity'
@@ -12,7 +13,6 @@ import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
 import { AgentController } from './agent.controller'
 import { AgentService } from './agent.service'
-import { AI_CLIENT } from './ai-client'
 
 /** What the fake AI was last asked, and what it answers next. */
 const create = vi.fn()
@@ -46,7 +46,7 @@ describe('the agent routes', () => {
         { provide: getRepositoryToken(Topic), useValue: database.topics },
         { provide: getRepositoryToken(Word), useValue: database.words },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
 
@@ -104,12 +104,12 @@ describe('the agent routes', () => {
         { role: 'assistant', content: 'What is a layover?' },
         { role: 'user', content: 'A stop between flights' },
       ])
-      expect(sent.system).toContain('You are Penny')
-      expect(sent.system).toContain('Stay on that subject')
-      expect(sent.system).toContain(
+      expect(systemText(sent)).toContain('You are Penny')
+      expect(systemText(sent)).toContain('Stay on that subject')
+      expect(systemText(sent)).toContain(
         'Topic: Travel\n- layover: A short stop between flights. (example: A six-hour layover.)',
       )
-      expect(sent.system).toContain('Words without a topic:\n- giddy: Dizzy with happiness.')
+      expect(systemText(sent)).toContain('Words without a topic:\n- giddy: Dizzy with happiness.')
     })
 
     it('never sends another user’s topics or words to the AI', async () => {
@@ -134,7 +134,7 @@ describe('the agent routes', () => {
       const response = await chat({ messages: [{ role: 'user', content: 'Quiz me' }] })
 
       expect(response.status).toBe(200)
-      const system = create.mock.calls[0][0].system
+      const system = systemText(create.mock.calls[0][0])
       expect(system).toContain('giddy')
       expect(system).not.toMatch(/Cooking|braise|secret|Bob/)
     })
@@ -277,7 +277,7 @@ describe('the agent routes', () => {
       ])
       // The word goes to the AI as data, inside tags, with the proof-reading instructions.
       const sent = create.mock.calls[0][0]
-      expect(sent.system).toContain('You proof-read one entry')
+      expect(systemText(sent)).toContain('You proof-read one entry')
       expect(sent.messages[0].content).toContain('<meaning>change something alot</meaning>')
       expect(sent.output_config.format.type).toBe('json_schema')
     })
@@ -380,7 +380,7 @@ describe('the agent routes', () => {
       // The term goes to the AI as data, inside tags, with the fill-in instructions and schema.
       const sent = create.mock.calls[0][0]
       expect(sent.model).toBe('claude-haiku-5-5')
-      expect(sent.system).toContain('Vietnamese learner of English')
+      expect(systemText(sent)).toContain('Vietnamese learner of English')
       expect(sent.messages).toEqual([{ role: 'user', content: '<term>give up</term>' }])
       expect(sent.output_config.format.type).toBe('json_schema')
       expect(sent.output_config.format.schema.properties.partOfSpeech.enum).toContain('idiom')
@@ -675,7 +675,7 @@ describe('the agent routes', () => {
       expect(create).toHaveBeenCalledTimes(1)
       const sent = create.mock.calls[0][0]
       expect(sent.model).toBe('claude-haiku-5-5')
-      expect(sent.system).toContain('never reuse the learner')
+      expect(systemText(sent)).toContain('never reuse the learner')
       expect(sent.messages[0].content).toBe(
         [
           '<item index="0" kind="context-blank">',
@@ -773,7 +773,7 @@ describe('the agent routes', () => {
           answer: 'cares more about',
         },
       ])
-      expect(create.mock.calls[0][0].system).toContain('longest fixed part')
+      expect(systemText(create.mock.calls[0][0])).toContain('longest fixed part')
     })
 
     it('blanks only the key words of a word that has some, in the form the sentence needs', async () => {
@@ -820,7 +820,7 @@ describe('the agent routes', () => {
       ])
       const sent = create.mock.calls[0][0]
       expect(sent.messages[0].content).toContain('<key_words>meet</key_words>')
-      expect(sent.system).toContain('they decide the answer')
+      expect(systemText(sent)).toContain('they decide the answer')
     })
 
     it('writes a question for the learner to answer with the word, and a sample answer', async () => {
@@ -855,7 +855,7 @@ describe('the agent routes', () => {
       ])
       const sent = create.mock.calls[0][0]
       expect(sent.messages[0].content).toContain('<item index="0" kind="answer-question">')
-      expect(sent.system).toContain('"answer-question"')
+      expect(systemText(sent)).toContain('"answer-question"')
       expect(sent.output_config.format.schema.properties.items.items.required).toContain('question')
     })
 
@@ -1006,7 +1006,7 @@ describe('the agent routes', () => {
         better: 'I read blogs to keep up with the news.',
       })
       const sent = create.mock.calls[0][0]
-      expect(sent.system).toContain('You grade one answer')
+      expect(systemText(sent)).toContain('You grade one answer')
       expect(sent.messages[0].content).toBe(
         [
           '<term>keep up with</term>',
@@ -1058,7 +1058,7 @@ describe('the agent routes', () => {
       expect(response.status).toBe(200)
       expect(response.body).toEqual({ verdict: 'correct', feedback: 'Tốt lắm.', better: '' })
       const sent = create.mock.calls[0][0]
-      expect(sent.system).toContain('"answer-question"')
+      expect(systemText(sent)).toContain('"answer-question"')
       expect(sent.messages[0].content).toContain(
         '<task>answer-question</task>\n<question>How do you stay informed about what happens in the world?</question>',
       )

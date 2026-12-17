@@ -274,4 +274,22 @@ describe('StoryReviewPage', () => {
     expect(await screen.findByText(/Mai had a long/)).toBeInTheDocument()
     expect(write).toHaveBeenCalledTimes(2)
   })
+
+  it('says Penny is resting when the daily limit is reached, and offers only the usual review', async () => {
+    write.mockRejectedValueOnce(
+      new ApiError(
+        429,
+        'Penny has helped you a lot today and needs a rest. She will be back tomorrow.',
+      ),
+    )
+    renderPage()
+
+    expect(await screen.findByText('Penny is resting until tomorrow')).toBeInTheDocument()
+    expect(screen.getByText(/needs a rest\. She will be back tomorrow\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Review the usual way' })).toHaveAttribute(
+      'href',
+      '/app/review',
+    )
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
 })

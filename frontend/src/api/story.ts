@@ -36,7 +36,8 @@ const STORY_TIMEOUT = 60_000
 /**
  * Asks Penny for a story with 4 to 6 of the learner's words. Rejects with an `ApiError`: 503
  * when Penny is unavailable (no AI key, busy), 502 when she could not write a usable story,
- * 404 when one of the words was deleted, 0 when the server cannot be reached or it took too long.
+ * 404 when one of the words was deleted, 429 when the learner has used Penny up for the day,
+ * 0 when the server cannot be reached or it took too long.
  */
 export function writeStory(wordIds: string[]): Promise<Story> {
   return request<Story>('/api/agent/story', {

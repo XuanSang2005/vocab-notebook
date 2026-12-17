@@ -1,11 +1,8 @@
-import Anthropic from '@anthropic-ai/sdk'
 import {
   BadGatewayException,
   BadRequestException,
-  Inject,
   Injectable,
   Logger,
-  ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { TopicsService } from '../topics/topics.service'
@@ -30,7 +27,7 @@ import {
   type WordFill,
   type WordIssue,
 } from './agent.rules'
-import { AI_CLIENT } from './ai-client'
+import { AiService, cachedSystem, textOf } from './ai.service'
 import { isPhrase, usableFocus } from './focus.rules'
 import {
   describeMemoryAidRequest,
@@ -60,25 +57,19 @@ import {
   type WrittenQuestion,
 } from './practice.rules'
 
-/**
- * The model behind Penny: Claude Haiku, the fast and inexpensive one, which suits short
- * chat answers and proof-reading. Change this one line to use a different model.
- */
-export const MODEL = 'claude-haiku-5-5'
-
 /** What Penny says when the AI declines to answer a message. */
 const DECLINED = 'I cannot help with that one. Ask me about a word instead.'
 
 /**
  * Penny's brain: turns a conversation into a reply, and proof-reads a word before it is
- * saved. Both ask Claude; the key stays here on the server and never reaches the browser.
+ * saved. All of them ask Claude through AiService, which picks the model and counts the calls.
  */
 @Injectable()
 export class AgentService {
   private readonly logger = new Logger(AgentService.name)
 
   constructor(
-    @Inject(AI_CLIENT) private readonly ai: Anthropic,
+    private readonly ai: AiService,
     private readonly topics: TopicsService,
     private readonly words: WordsService,
   ) {}
@@ -101,17 +92,18 @@ export class AgentService {
       this.words.findAll(userId),
     ])
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // A chat answer needs little deliberation; low effort keeps Penny quick.
-        output_config: { effort: 'low' },
-        // The fixed instructions come first and the notebook, which changes, after them.
-        system: `${CHAT_INSTRUCTIONS}\n\n${describeNotebook(topics, words)}`,
-        messages: messages.map(({ role, content }) => ({ role, content })),
-      }),
-    )
+    const response = await this.ai.ask(userId, 'chat', {
+      max_tokens: 16000,
+      // A chat answer needs little deliberation; low effort keeps Penny quick.
+      output_config: { effort: 'low' },
+      // The fixed instructions come first and the notebook, which changes, after them. Both
+      // are cached: the instructions are the same for everyone, and the notebook is the same
+      // for every message of a conversation unless a word is added meanwhile.
+      system: cachedSystem(CHAT_INSTRUCTIONS, describeNotebook(topics, words)),
+      // And the conversation itself: each message reads the one before it from the cache.
+      cache_control: { type: 'ephemeral' },
+      messages: messages.map(({ role, content }) => ({ role, content })),
+    })
 
     if (response.stop_reason === 'refusal') return DECLINED
     const text = textOf(response)
@@ -120,27 +112,24 @@ export class AgentService {
   }
 
   /** Spelling and grammar corrections for a word about to be saved. Empty when it is fine. */
-  async checkWord(word: CheckWordDto): Promise<WordIssue[]> {
+  async checkWord(userId: string, word: CheckWordDto): Promise<WordIssue[]> {
     const fields: Record<CheckedField, string> = {
       term: word.term,
       meaning: word.meaning,
       example: word.example ?? '',
     }
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        output_config: { effort: 'low', format: CHECK_FORMAT },
-        system: CHECK_INSTRUCTIONS,
-        messages: [
-          {
-            role: 'user',
-            content: `<term>${fields.term}</term>\n<meaning>${fields.meaning}</meaning>\n<example>${fields.example}</example>`,
-          },
-        ],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'check', {
+      max_tokens: 16000,
+      output_config: { effort: 'low', format: CHECK_FORMAT },
+      system: CHECK_INSTRUCTIONS,
+      messages: [
+        {
+          role: 'user',
+          content: `<term>${fields.term}</term>\n<meaning>${fields.meaning}</meaning>\n<example>${fields.example}</example>`,
+        },
+      ],
+    })
 
     // A declined or cut-off answer is not valid JSON; treat it as "nothing to report".
     if (response.stop_reason !== 'end_turn') return []
@@ -154,7 +143,7 @@ export class AgentService {
    * Throws UnprocessableEntityException (422) when the term is not an English word or phrase,
    * and BadGatewayException (502) when the AI's answer cannot be used.
    */
-  async fillWord({ term, context }: FillWordDto): Promise<WordFill> {
+  async fillWord(userId: string, { term, context }: FillWordDto): Promise<WordFill> {
     // Text that cannot be English (another script, emoji) is turned away without asking the AI.
     if (!looksLikeEnglish(term)) throw new UnprocessableEntityException(FILL_MESSAGES.notAWord)
 
@@ -165,15 +154,12 @@ export class AgentService {
         `<learner_part_of_speech>${context.partOfSpeech}</learner_part_of_speech>`,
     ].filter(Boolean)
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        output_config: { effort: 'low', format: FILL_FORMAT },
-        system: FILL_INSTRUCTIONS,
-        messages: [{ role: 'user', content: [`<term>${term}</term>`, ...hints].join('\n') }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'fill', {
+      max_tokens: 16000,
+      output_config: { effort: 'low', format: FILL_FORMAT },
+      system: cachedSystem(FILL_INSTRUCTIONS),
+      messages: [{ role: 'user', content: [`<term>${term}</term>`, ...hints].join('\n') }],
+    })
 
     if (response.stop_reason === 'refusal') {
       throw new UnprocessableEntityException(FILL_MESSAGES.declined)
@@ -197,21 +183,18 @@ export class AgentService {
    * Throws UnprocessableEntityException (422) when the term is not an English word or phrase
    * or the AI declines, and BadGatewayException (502) when its answer cannot be used.
    */
-  async memoryAid(word: MemoryAidDto): Promise<MemoryAid> {
+  async memoryAid(userId: string, word: MemoryAidDto): Promise<MemoryAid> {
     if (!looksLikeEnglish(word.term)) {
       throw new UnprocessableEntityException(MEMORY_AID_MESSAGES.notAWord)
     }
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // The learner waits for this one, so keep it quick, like "Fill with Penny".
-        output_config: { effort: 'low', format: MEMORY_AID_FORMAT },
-        system: MEMORY_AID_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describeMemoryAidRequest(word) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'memory-aid', {
+      max_tokens: 16000,
+      // The learner waits for this one, so keep it quick, like "Fill with Penny".
+      output_config: { effort: 'low', format: MEMORY_AID_FORMAT },
+      system: cachedSystem(MEMORY_AID_INSTRUCTIONS),
+      messages: [{ role: 'user', content: describeMemoryAidRequest(word) }],
+    })
 
     if (response.stop_reason === 'refusal') {
       throw new UnprocessableEntityException(MEMORY_AID_MESSAGES.declined)
@@ -242,16 +225,13 @@ export class AgentService {
     })
     if (asked.length === 0) return []
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // Wrong-but-plausible sentences take some care; these are written ahead, off screen.
-        output_config: { effort: 'medium', format: QUESTIONS_FORMAT },
-        system: QUESTIONS_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describeItems(asked) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'practice-questions', {
+      max_tokens: 16000,
+      // Wrong-but-plausible sentences take some care; these are written ahead, off screen.
+      output_config: { effort: 'medium', format: QUESTIONS_FORMAT },
+      system: cachedSystem(QUESTIONS_INSTRUCTIONS),
+      messages: [{ role: 'user', content: describeItems(asked) }],
+    })
 
     if (response.stop_reason !== 'end_turn') {
       this.logger.warn(`The AI wrote no review questions (stop: ${response.stop_reason}).`)
@@ -272,16 +252,13 @@ export class AgentService {
   ): Promise<SentenceGrade> {
     const word = await this.words.findOne(userId, wordId)
 
-    const response = await this.ask(() =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // The learner waits for this one: keep it quick.
-        output_config: { effort: 'low', format: GRADE_FORMAT },
-        system: GRADE_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describeGrading(word, kind, answer, source ?? null) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'grade-sentence', {
+      max_tokens: 16000,
+      // The learner waits for this one: keep it quick.
+      output_config: { effort: 'low', format: GRADE_FORMAT },
+      system: cachedSystem(GRADE_INSTRUCTIONS),
+      messages: [{ role: 'user', content: describeGrading(word, kind, answer, source ?? null) }],
+    })
 
     if (response.stop_reason === 'refusal') {
       throw new UnprocessableEntityException(PRACTICE_MESSAGES.declined)
@@ -293,42 +270,6 @@ export class AgentService {
     }
     return grade
   }
-
-  /**
-   * Runs one call to the AI and turns its failures into answers the app can give. The real
-   * reason goes to the server log; the browser only learns that the helper is unavailable.
-   */
-  private async ask<T>(call: () => Promise<T>): Promise<T> {
-    try {
-      return await call()
-    } catch (error) {
-      if (error instanceof Anthropic.AuthenticationError) {
-        this.logger.error('The AI key was rejected. Check ANTHROPIC_API_KEY in backend/.env.')
-        throw new ServiceUnavailableException('The helper is not available right now.')
-      }
-      if (error instanceof Anthropic.RateLimitError) {
-        this.logger.warn('The AI is rate limited.')
-        throw new ServiceUnavailableException('The helper is busy. Try again in a moment.')
-      }
-      if (error instanceof Anthropic.APIConnectionError) {
-        this.logger.error(`Cannot reach the AI: ${error.message}`)
-        throw new ServiceUnavailableException('The helper is not available right now.')
-      }
-      if (error instanceof Anthropic.APIError) {
-        this.logger.error(`The AI answered ${error.status}: ${error.message}`)
-        throw new BadGatewayException('The helper could not answer.')
-      }
-      throw error
-    }
-  }
-}
-
-/** The text of an answer, without the thinking and other non-text parts. */
-function textOf(response: Anthropic.Message): string {
-  return response.content
-    .map((block) => (block.type === 'text' ? block.text : ''))
-    .join('')
-    .trim()
 }
 
 /**

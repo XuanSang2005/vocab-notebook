@@ -1,7 +1,5 @@
-import Anthropic from '@anthropic-ai/sdk'
 import {
   BadGatewayException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -9,9 +7,7 @@ import {
 } from '@nestjs/common'
 import type { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { askAi, textOf } from './ai-call'
-import { AI_CLIENT } from './ai-client'
-import { MODEL } from './agent.service'
+import { AiService, cachedSystem, textOf } from './ai.service'
 import type { GradeTalkDto } from './dto/talk.dto'
 import {
   describeTalkAnswer,
@@ -36,7 +32,7 @@ export class TalkService {
   private readonly logger = new Logger(TalkService.name)
 
   constructor(
-    @Inject(AI_CLIENT) private readonly ai: Anthropic,
+    private readonly ai: AiService,
     private readonly words: WordsService,
   ) {}
 
@@ -53,17 +49,14 @@ export class TalkService {
     const asked = await this.load(userId, wordIds)
 
     for (let attempt = 1; attempt <= TALK_LIMITS.attempts; attempt++) {
-      const response = await askAi(this.logger, () =>
-        this.ai.messages.create({
-          model: MODEL,
-          max_tokens: 16000,
-          // Grouping the words into questions that fit one conversation, without writing any of
-          // them out, takes a moment of planning; the learner is shown a waiting state.
-          output_config: { effort: 'medium', format: TALK_FORMAT },
-          system: TALK_INSTRUCTIONS,
-          messages: [{ role: 'user', content: describeTalkWords(asked) }],
-        }),
-      )
+      const response = await this.ai.ask(userId, 'talk', {
+        max_tokens: 16000,
+        // Grouping the words into questions that fit one conversation, without writing any of
+        // them out, takes a moment of planning; the learner is shown a waiting state.
+        output_config: { effort: 'medium', format: TALK_FORMAT },
+        system: cachedSystem(TALK_INSTRUCTIONS),
+        messages: [{ role: 'user', content: describeTalkWords(asked) }],
+      })
 
       if (response.stop_reason === 'refusal') {
         throw new UnprocessableEntityException(TALK_MESSAGES.declined)
@@ -86,16 +79,13 @@ export class TalkService {
   async grade(userId: string, { question, wordIds, answer }: GradeTalkDto): Promise<TalkGrade> {
     const words = await this.load(userId, wordIds)
 
-    const response = await askAi(this.logger, () =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // The learner waits for this one: keep it quick, like grading a single sentence.
-        output_config: { effort: 'low', format: TALK_GRADE_FORMAT },
-        system: TALK_GRADE_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describeTalkAnswer(question, words, answer) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'talk-grade', {
+      max_tokens: 16000,
+      // The learner waits for this one: keep it quick, like grading a single sentence.
+      output_config: { effort: 'low', format: TALK_GRADE_FORMAT },
+      system: cachedSystem(TALK_GRADE_INSTRUCTIONS),
+      messages: [{ role: 'user', content: describeTalkAnswer(question, words, answer) }],
+    })
 
     if (response.stop_reason === 'refusal') {
       throw new UnprocessableEntityException(TALK_MESSAGES.gradeDeclined)
