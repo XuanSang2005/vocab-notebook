@@ -117,15 +117,20 @@ function TalkRound({ words, onAnother }: { words: Word[]; onAnother: () => void 
         <p className="mt-3 wrap-anywhere text-[#b3261e]">{error.message}</p>
         <p className="mt-2 text-ink/80">You can review these words the usual way instead.</p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <button
-            type="button"
-            // A deleted word: ask for the words due again rather than for the same talk.
-            onClick={error.status === 404 ? onAnother : talkLoad.reload}
-            className={`${primaryButton} min-h-11`}
-          >
-            Try again
-          </button>
-          <UsualReview className={`${quietButton} min-h-11`} />
+          {/* Over the daily limit (429), trying again today cannot help. */}
+          {error.status !== 429 && (
+            <button
+              type="button"
+              // A deleted word: ask for the words due again rather than for the same talk.
+              onClick={error.status === 404 ? onAnother : talkLoad.reload}
+              className={`${primaryButton} min-h-11`}
+            >
+              Try again
+            </button>
+          )}
+          <UsualReview
+            className={`${error.status === 429 ? primaryButton : quietButton} min-h-11`}
+          />
         </div>
       </Notice>
     )
@@ -152,6 +157,8 @@ function TalkRound({ words, onAnother }: { words: Word[]; onAnother: () => void 
 /** What a failed request for questions is called, from its status. */
 function failureTitle(error: ApiError): string {
   switch (error.status) {
+    case 429:
+      return 'Penny is resting until tomorrow'
     case 503:
       return 'Penny can’t talk right now'
     case 502:

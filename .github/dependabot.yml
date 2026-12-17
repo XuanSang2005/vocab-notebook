@@ -1,0 +1,22 @@
+# Dependabot opens pull requests that keep the dependencies up to date; CI checks each one.
+version: 2
+updates:
+  # One lock file at the root covers every workspace (frontend, backend, e2e).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Patches and minor versions together in one pull request a week; each major version on
+      # its own, since those can break things.
+      minor-and-patch:
+        patterns: ['*']
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']

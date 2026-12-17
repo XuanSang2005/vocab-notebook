@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calendarSummary, heatLevel, percentRight, weeksOf } from './stats.ts'
+import { calendarSummary, heatLevel, percentRight, troubleOf, weeksOf } from './stats.ts'
 
 describe('statistics helpers', () => {
   it('gives the share of right answers as a whole percentage', () => {
@@ -34,5 +34,15 @@ describe('statistics helpers', () => {
   it('splits days into weeks of seven, the last one possibly shorter', () => {
     const days = Array.from({ length: 16 }, (_, index) => index)
     expect(weeksOf(days).map((week) => week.length)).toEqual([7, 7, 2])
+  })
+
+  it('says what gave a hard word trouble', () => {
+    const word = { id: 'w1', term: 'zeal', meaning: 'energy', lapses: 0, answers: 5, correct: 5 }
+    expect(troubleOf({ ...word, lapses: 1, answers: 5, correct: 2 })).toBe(
+      'forgotten once, 3 of 5 wrong',
+    )
+    expect(troubleOf({ ...word, lapses: 2 })).toBe('forgotten 2 times')
+    expect(troubleOf({ ...word, correct: 4 })).toBe('1 of 5 wrong')
+    expect(troubleOf(word)).toBe('')
   })
 })

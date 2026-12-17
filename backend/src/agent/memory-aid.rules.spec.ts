@@ -1,4 +1,4 @@
-import { WORD_LIMITS } from '../words/word.rules'
+import { WORD_LIMITS } from '@inkling/shared'
 import { MEMORY_AID_LIMITS, readMemoryAid } from './memory-aid.rules'
 
 /** A good answer for "benevolent", as the AI would write it. */

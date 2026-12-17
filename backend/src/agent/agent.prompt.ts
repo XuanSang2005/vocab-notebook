@@ -1,6 +1,6 @@
+import { PARTS_OF_SPEECH } from '@inkling/shared'
 import type { Topic } from '../topics/topic.entity'
 import type { Word } from '../words/word.entity'
-import { PARTS_OF_SPEECH } from '../words/word.rules'
 import { AGENT_LIMITS } from './agent.rules'
 import { FOCUS_GUIDE } from './focus.prompt'
 

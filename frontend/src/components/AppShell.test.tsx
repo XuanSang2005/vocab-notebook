@@ -1,14 +1,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { signOut } from '../api/auth.ts'
+import { signOut, syncSession } from '../api/auth.ts'
 import { topicsApi } from '../api/topics.ts'
 import { wordsApi } from '../api/words.ts'
 import type { Topic } from '../types/topic.ts'
 import type { Word } from '../types/word.ts'
 import { AppShell } from './AppShell.tsx'
+import { RequireSignIn } from './RequireSignIn.tsx'
 import { useNewWord, useWordSaved } from './newWord.ts'
 
 // The "New word" pop-up of the top bar asks for the topics, and saves through the words API.
@@ -77,6 +78,29 @@ function renderAt(path: string) {
           <Route path="/app/library/:id" element={<h1>A shared topic</h1>} />
         </Route>
         <Route path="/login" element={<h1>Sign in</h1>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+/** The sign-in page, showing the address it was opened at. */
+function SignInProbe() {
+  const location = useLocation()
+  return <h1>Sign in at {`${location.pathname}${location.search}`}</h1>
+}
+
+/** The notebook behind RequireSignIn, as in App.tsx. */
+function renderGuardedAt(path: string) {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route element={<RequireSignIn />}>
+            <Route path="/app" element={<h1>Your words</h1>} />
+            <Route path="/app/stats" element={<h1>Statistics</h1>} />
+          </Route>
+        </Route>
+        <Route path="/login" element={<SignInProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -203,6 +227,38 @@ describe('AppShell', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
     expect(window.localStorage.getItem('vocab-notebook:session')).toBeNull()
+  })
+
+  it('sends someone who signs out to the plain sign-in page, not back to where they were', async () => {
+    signInAs('sang@example.com')
+    const user = userEvent.setup()
+    renderGuardedAt('/app/stats')
+
+    await user.click(screen.getByRole('button', { name: 'Account: sang@example.com' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+    expect(screen.getByRole('heading', { name: 'Sign in at /login' })).toBeInTheDocument()
+  })
+
+  it('still brings someone whose sign-in ran out back to the page they were on', async () => {
+    // Signed out on purpose once, then signed in again: that choice is forgotten. Later the
+    // server no longer knows them.
+    let serverKnows = true
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (url === '/api/auth/sign-out') return new Response(null, { status: 204 })
+      return Response.json({ user: serverKnows ? { email: 'sang@example.com' } : null })
+    })
+    signOut()
+    await syncSession()
+    serverKnows = false
+    window.localStorage.removeItem('vocab-notebook:session')
+
+    renderGuardedAt('/app/stats')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in at /login?next=%2Fapp%2Fstats' }),
+    ).toBeInTheDocument()
+    fetchMock.mockRestore()
   })
 
   it('shows the name and picture of someone signed in with Google or Facebook', async () => {

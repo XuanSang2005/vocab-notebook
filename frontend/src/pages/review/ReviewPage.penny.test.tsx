@@ -238,6 +238,16 @@ describe('ReviewPage with Penny', () => {
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('I read the news to')
   })
 
+  it('asks the word another way when Penny has reached the daily limit', async () => {
+    listDue.mockResolvedValue([at('learning', KEEP_UP)])
+    write.mockRejectedValue(new ApiError(429, 'Penny has helped you a lot today.'))
+
+    renderReview()
+
+    expect(await screen.findByText('fill in the blank')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('I read the news to')
+  })
+
   it('asks the word another way at once when the learner does not want to wait', async () => {
     const user = userEvent.setup()
     listDue.mockResolvedValue([at('learning', KEEP_UP)])

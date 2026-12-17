@@ -1,5 +1,5 @@
+import type { AuthProvider } from '@inkling/shared'
 import { Injectable } from '@nestjs/common'
-import type { AuthProvider } from './auth.rules'
 
 /** What this app registered with a provider: backend/.env holds both values. */
 export interface ProviderKeys {

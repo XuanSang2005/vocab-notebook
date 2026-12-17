@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import { useSession } from '../hooks/useSession.ts'
 import { OfflineBanner } from '../pwa/OfflineBanner.tsx'
 import { paths } from '../routes.ts'
 import { AgentWidget } from './agent/AgentWidget.tsx'
+import { PageErrorBoundary } from './ErrorBoundary.tsx'
+import { PageLoading } from './Loading.tsx'
 import { Logo } from './Logo.tsx'
 import { useNewWord } from './newWord.ts'
 import { NewWordProvider } from './NewWordProvider.tsx'
@@ -110,7 +112,12 @@ export function AppShell() {
         </header>
 
         <main className="relative mx-auto w-full max-w-[100rem] px-4 pt-8 pb-14 sm:px-8 sm:pt-12">
-          <Outlet />
+          {/* A page still downloading, or one that broke, keeps the top bar above it. */}
+          <PageErrorBoundary>
+            <Suspense fallback={<PageLoading />}>
+              <Outlet />
+            </Suspense>
+          </PageErrorBoundary>
         </main>
 
         {/* Penny, the helper, stands in the bottom-left corner of every notebook page. */}

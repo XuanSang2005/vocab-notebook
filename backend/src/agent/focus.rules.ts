@@ -1,8 +1,8 @@
-import { focusInTerm } from '../words/word-focus'
+import { focusInTerm } from '@inkling/shared'
 import { patternParts } from './term-pattern'
 
 /**
- * Penny picking a word's key words (`focus`, see words/word-focus.ts): the one to three words
+ * Penny picking a word's key words (`focus`, see shared/src/focus.ts): the one to three words
  * of a phrase that review gaps ask for. She is asked for the words of a review that have none
  * yet, quietly, when the app opens; an answer that is not usable leaves the word without key
  * words, and its gaps ask for the whole term, as before.

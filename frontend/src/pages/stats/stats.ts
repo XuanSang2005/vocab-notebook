@@ -4,6 +4,7 @@ import {
   dayName,
   daysLabel,
   type AnswerCount,
+  type HardWord,
   type StatsDay,
 } from '../../types/progress.ts'
 import type { ReviewStateName } from '../../types/review.ts'
@@ -11,6 +12,17 @@ import type { ReviewStateName } from '../../types/review.ts'
 /** The share of right answers as a whole percentage, or null when there were no answers. */
 export function percentRight({ answers, correct }: AnswerCount): number | null {
   return answers === 0 ? null : Math.round((correct / answers) * 100)
+}
+
+/** What gave a word trouble, for the hardest words: "forgotten twice, 3 of 5 wrong". */
+export function troubleOf({ lapses, answers, correct }: HardWord): string {
+  const missed = answers - correct
+  return [
+    lapses > 0 && `forgotten ${lapses === 1 ? 'once' : `${lapses} times`}`,
+    missed > 0 && `${missed} of ${answers} wrong`,
+  ]
+    .filter(Boolean)
+    .join(', ')
 }
 
 /**

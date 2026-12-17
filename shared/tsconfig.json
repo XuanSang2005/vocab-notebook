@@ -1,0 +1,6 @@
+{
+  /* `tsc -b` builds the package (tsconfig.lib.json, to dist/) and checks its tests
+     (tsconfig.test.json, nothing written). */
+  "files": [],
+  "references": [{ "path": "./tsconfig.lib.json" }, { "path": "./tsconfig.test.json" }]
+}

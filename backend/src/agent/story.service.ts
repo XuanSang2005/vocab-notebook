@@ -1,16 +1,12 @@
-import Anthropic from '@anthropic-ai/sdk'
 import {
   BadGatewayException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { WordsService } from '../words/words.service'
-import { askAi, textOf } from './ai-call'
-import { AI_CLIENT } from './ai-client'
-import { MODEL } from './agent.service'
+import { AiService, cachedSystem, textOf } from './ai.service'
 import { describeStoryWords, STORY_FORMAT, STORY_INSTRUCTIONS } from './story.prompt'
 import { readStory, type Story, STORY_LIMITS, STORY_MESSAGES } from './story.rules'
 
@@ -20,7 +16,7 @@ export class StoryService {
   private readonly logger = new Logger(StoryService.name)
 
   constructor(
-    @Inject(AI_CLIENT) private readonly ai: Anthropic,
+    private readonly ai: AiService,
     private readonly words: WordsService,
   ) {}
 
@@ -43,19 +39,16 @@ export class StoryService {
     const asked = words.filter((word) => word !== undefined)
 
     for (let attempt = 1; attempt <= STORY_LIMITS.attempts; attempt++) {
-      const response = await askAi(this.logger, () =>
-        this.ai.messages.create({
-          model: MODEL,
-          max_tokens: 16000,
-          // Medium, not low: at low effort the model fitted every word in but wrote a scene per
-          // word, a passage that jumped from work to a grandmother to cooking. Tying four to
-          // six words into one story needs a moment of planning; the learner waits a little
-          // longer for a passage worth reading. A broken one is still asked for again.
-          output_config: { effort: 'medium', format: STORY_FORMAT },
-          system: STORY_INSTRUCTIONS,
-          messages: [{ role: 'user', content: describeStoryWords(asked) }],
-        }),
-      )
+      const response = await this.ai.ask(userId, 'story', {
+        max_tokens: 16000,
+        // Medium, not low: at low effort the model fitted every word in but wrote a scene per
+        // word, a passage that jumped from work to a grandmother to cooking. Tying four to
+        // six words into one story needs a moment of planning; the learner waits a little
+        // longer for a passage worth reading. A broken one is still asked for again.
+        output_config: { effort: 'medium', format: STORY_FORMAT },
+        system: cachedSystem(STORY_INSTRUCTIONS),
+        messages: [{ role: 'user', content: describeStoryWords(asked) }],
+      })
 
       if (response.stop_reason === 'refusal') {
         throw new UnprocessableEntityException(STORY_MESSAGES.declined)

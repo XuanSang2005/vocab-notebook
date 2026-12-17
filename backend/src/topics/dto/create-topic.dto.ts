@@ -1,8 +1,9 @@
+import { TOPIC_COLORS, TOPIC_LIMITS, type TopicColor } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsDefined, IsIn, IsNotEmpty, IsString, ValidateIf } from 'class-validator'
 import { trimText, wasSent } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { TOPIC_COLORS, TOPIC_LIMITS, TOPIC_MESSAGES, type TopicColor } from '../topic.rules'
+import { TOPIC_MESSAGES } from '../topic.rules'
 
 /**
  * The body of POST /api/topics.

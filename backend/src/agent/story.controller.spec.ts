@@ -3,6 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
 import { Topic } from '../topics/topic.entity'
@@ -10,7 +11,6 @@ import { TopicsService } from '../topics/topics.service'
 import { validationPipeOptions } from '../validation/validation.options'
 import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { AI_CLIENT } from './ai-client'
 import { StoryController } from './story.controller'
 import { StoryService } from './story.service'
 import { STORY_MESSAGES } from './story.rules'
@@ -66,7 +66,7 @@ describe('POST /agent/story', () => {
         { provide: getRepositoryToken(Topic), useValue: database.topics },
         { provide: getRepositoryToken(Word), useValue: database.words },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
 
@@ -117,7 +117,9 @@ describe('POST /agent/story', () => {
     expect(create).toHaveBeenCalledTimes(1)
     const sent = create.mock.calls[0][0]
     expect(sent.model).toBe('claude-haiku-5-5')
-    expect(sent.system).toContain('{{n|form}}')
+    expect(systemText(sent)).toContain('{{n|form}}')
+    // The long fixed instructions are cached, so every story after the first reads them cheaply.
+    expect(sent.system[0].cache_control).toEqual({ type: 'ephemeral' })
     expect(sent.output_config.format.type).toBe('json_schema')
     const content: string = sent.messages[0].content
     expect(content).toContain(

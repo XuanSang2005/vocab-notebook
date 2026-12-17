@@ -1,27 +1,9 @@
-/**
- * The colours a topic can have, in the order new topics are given them.
- * The frontend's TOPIC_COLORS (frontend/src/types/topic.ts) lists the same names.
- */
-export const TOPIC_COLORS = ['peach', 'butter', 'mint', 'sky', 'lilac', 'rose'] as const
-
-export type TopicColor = (typeof TOPIC_COLORS)[number]
+import { TOPIC_COLORS, TOPIC_LIMITS } from '@inkling/shared'
 
 /**
- * Limits for a topic. The column size in topic.entity.ts and the frontend's TOPIC_LIMITS
- * (frontend/src/types/topic.ts) use the same number.
+ * The rules of a topic that only the server applies. The colours, the limits and `isSameName`
+ * are shared with the frontend (@inkling/shared, shared/src/topic.ts).
  */
-export const TOPIC_LIMITS = {
-  nameMax: 40,
-  /** What the topic is about, written when it is shared in the library. */
-  descriptionMax: 200,
-  /** The name shown as "Shared by …" in the library. */
-  sharedByMax: 40,
-}
-
-/** True when two topic names are the same apart from capitals: "Travel" and "TRAVEL". */
-export function isSameName(a: string, b: string): boolean {
-  return a.toLowerCase() === b.toLowerCase()
-}
 
 /** For sorting names from A to Z without looking at capitals: "apple", "Banana", "cherry". */
 export function compareNames(a: string, b: string): number {

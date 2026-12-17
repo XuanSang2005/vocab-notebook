@@ -854,6 +854,12 @@ describe('ReviewPage', () => {
       await prompt()
       await answerRight(user, 'layover')
       expect(await screen.findByText(/Couldn’t save your progress/)).toBeInTheDocument()
+      // The history entry is written by an effect just after the message is drawn; on a busy
+      // machine it can still hold the answer as sent. Wait until it says unsent.
+      await waitFor(() => {
+        const entry = historyState as { review: { answers: { sent: boolean }[] } } | null
+        expect(entry?.review.answers.map((one) => one.sent)).toEqual([false])
+      })
       const kept = historyState
 
       view.unmount()

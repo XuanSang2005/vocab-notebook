@@ -1,10 +1,19 @@
-import type { ReviewStateName } from '../reviews/reviews.rules'
-import type { DayKey } from './calendar'
+import type { ReviewStateName } from './review.ts'
 
 /**
- * The JSON the progress API answers with. Days are calendar days written "YYYY-MM-DD", in
- * the time zone the browser sent (`?tz=`), or the server's own when it sent none.
+ * The daily goal, the streak and the statistics, as the progress API sends them. Days are
+ * calendar days written "YYYY-MM-DD", in the time zone the browser sent (`?tz=`), or the
+ * server's own when it sent none.
  */
+
+/** A calendar day as "YYYY-MM-DD", so days compare as text and serve as map keys. */
+export type DayKey = string
+
+/**
+ * The daily goals the API accepts (whole numbers), and the one a new account starts with. The
+ * goal is a number of different words reviewed in a day.
+ */
+export const GOAL_LIMITS = { min: 1, max: 200, default: 10 }
 
 /** How many different words were reviewed on one day. */
 export interface DayCount {
@@ -12,15 +21,15 @@ export interface DayCount {
   reviewed: number
 }
 
-/** GET /api/progress (and PUT /api/progress/goal): the daily goal and the streak. */
+/** GET /api/progress, and the answer to PUT /api/progress/goal. */
 export interface Progress {
   /** How many different words a day the learner wants to review. */
   goal: number
-  /** Different words reviewed today (not the number of answers). */
+  /** Different words reviewed today (two answers about one word count once). */
   reviewedToday: number
-  /** True once `reviewedToday` has reached `goal`. */
+  /** True once today's words have reached the goal. */
   todayDone: boolean
-  /** Days in a row that reached the goal, up to today (or up to yesterday, while today is not done). */
+  /** Days in a row that reached the goal. Today not done yet does not break it. */
   streak: number
   /** The longest such run ever. */
   bestStreak: number
@@ -28,7 +37,7 @@ export interface Progress {
   days: DayCount[]
 }
 
-/** One day of the calendar on the statistics page. */
+/** One day of the statistics calendar. */
 export interface StatsDay extends DayCount {
   /** Every answer that day, several per word included. */
   answers: number
@@ -46,11 +55,12 @@ export interface WeekCount {
   added: number
 }
 
-/** One of the hardest words, with what makes it hard. */
+/** One of the words that gave the most trouble. */
 export interface HardWord {
   id: string
   term: string
   meaning: string
+  /** Times it was forgotten after it had been learned. */
   lapses: number
   answers: number
   correct: number

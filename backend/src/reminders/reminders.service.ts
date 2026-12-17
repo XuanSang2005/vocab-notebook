@@ -68,8 +68,11 @@ export class RemindersService {
    * they subscribed. Subscriptions the push service calls gone are deleted. A person counts
    * as reminded once at least one of their devices got it; if none could be reached, the next
    * run tries again. One person's trouble never stops the others' reminders.
+   *
+   * Once `stop` is aborted (the server is shutting down), it finishes the person it is on and
+   * stops before the next: the people not reached yet are reminded by the next run.
    */
-  async sendDueReminders(): Promise<void> {
+  async sendDueReminders(stop?: AbortSignal): Promise<void> {
     const now = this.clock.now()
     // At night nobody is reminded: no need to read anything.
     if (!this.sender.publicKey || isQuietTime(now)) return
@@ -80,6 +83,7 @@ export class RemindersService {
     }
 
     for (const [userId, devices] of byUser) {
+      if (stop?.aborted) return
       try {
         await this.remindIfDue(userId, devices, now)
       } catch (error) {

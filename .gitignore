@@ -33,3 +33,8 @@ coverage
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Playwright (e2e/)
+test-results
+playwright-report
+blob-report

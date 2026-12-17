@@ -1,5 +1,5 @@
-import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique } from 'typeorm'
-import type { SignInMethod } from './auth.rules'
+import type { SignInMethod } from '@inkling/shared'
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm'
 
 /**
  * Someone who has signed in with Google or Facebook, or made an account with an email and a
@@ -15,7 +15,7 @@ import type { SignInMethod } from './auth.rules'
 @Unique(['provider', 'providerId'])
 export class User {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   @Column({ type: 'varchar', length: 10 })

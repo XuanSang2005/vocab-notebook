@@ -1,6 +1,6 @@
+import { CONFUSION_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsInt, IsOptional, Max, Min } from 'class-validator'
-import { CONFUSION_LIMITS } from '../confusions.rules'
 import { REVIEW_MESSAGES } from '../reviews.rules'
 
 /** The query of GET /api/reviews/confusions: `?days=<n>` (1 to 90, 30 when left out). */

@@ -169,7 +169,7 @@ export function ProfileMenu() {
             type="button"
             role="menuitem"
             onClick={() => {
-              signOut()
+              void signOut()
               setOpen(false)
               navigate(paths.login)
             }}

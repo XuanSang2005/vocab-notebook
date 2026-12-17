@@ -1,8 +1,7 @@
-import type Anthropic from '@anthropic-ai/sdk'
+import type { ComparisonExample } from '@inkling/shared'
 import {
   BadGatewayException,
   BadRequestException,
-  Inject,
   Injectable,
   Logger,
   UnprocessableEntityException,
@@ -11,21 +10,16 @@ import { InjectRepository } from '@nestjs/typeorm'
 import type { Repository } from 'typeorm'
 import type { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { askAi, textOf } from './ai-call'
-import { AI_CLIENT } from './ai-client'
+import { AiService, textOf } from './ai.service'
 import { COMPARE_FORMAT, COMPARE_INSTRUCTIONS, describePair } from './compare.prompt'
 import {
   COMPARE_MESSAGES,
   comparisonSource,
-  type ComparisonExample,
   readComparison,
   storedOrder,
   type WordComparisonCard,
 } from './compare.rules'
 import { WordComparison } from './word-comparison.entity'
-
-/** The same model as the rest of Penny (see agent.service.ts). */
-const MODEL = 'claude-haiku-5-5'
 
 /**
  * Penny's comparison cards for two words the learner mixes up. A card is written once per
@@ -39,7 +33,7 @@ export class CompareService {
   private readonly logger = new Logger(CompareService.name)
 
   constructor(
-    @Inject(AI_CLIENT) private readonly ai: Anthropic,
+    private readonly ai: AiService,
     private readonly words: WordsService,
     @InjectRepository(WordComparison) private readonly cards: Repository<WordComparison>,
   ) {}
@@ -75,16 +69,13 @@ export class CompareService {
     second: Word,
     source: string,
   ): Promise<WordComparison> {
-    const response = await askAi(this.logger, () =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // Sentences that only one of two close words fits take some care; it is written once.
-        output_config: { effort: 'medium', format: COMPARE_FORMAT },
-        system: COMPARE_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describePair(first, second) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'compare', {
+      max_tokens: 16000,
+      // Sentences that only one of two close words fits take some care; it is written once.
+      output_config: { effort: 'medium', format: COMPARE_FORMAT },
+      system: COMPARE_INSTRUCTIONS,
+      messages: [{ role: 'user', content: describePair(first, second) }],
+    })
 
     if (response.stop_reason === 'refusal') {
       throw new UnprocessableEntityException(COMPARE_MESSAGES.declined)

@@ -92,7 +92,8 @@ export interface WordFill {
 /**
  * Asks Penny to fill in a word from its term (POST /api/agent/fill-word). Rejects with an
  * `ApiError` whose message can be shown to the user: status 422 when the term does not look
- * like an English word or phrase, 502 or 503 when the helper cannot answer, 400 for a bad term.
+ * like an English word or phrase, 502 or 503 when the helper cannot answer, 429 when the learner
+ * has used Penny up for the day, 400 for a bad term.
  */
 export function fillWord(term: string, context?: FillWordContext): Promise<WordFill> {
   return request<WordFill>(

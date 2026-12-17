@@ -1,14 +1,14 @@
+import type { TopicColor } from '@inkling/shared'
 import {
   Column,
   CreateDateColumn,
   Entity,
   ForeignKey,
   Index,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   VirtualColumn,
 } from 'typeorm'
 import { User } from '../auth/user.entity'
-import type { TopicColor } from './topic.rules'
 
 /**
  * A group of words that belong together, for example "Travel". A row of the `topics` table.
@@ -27,7 +27,7 @@ import type { TopicColor } from './topic.rules'
 @Index('UQ_topics_user_lower_name', { synchronize: false })
 export class Topic {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   /**

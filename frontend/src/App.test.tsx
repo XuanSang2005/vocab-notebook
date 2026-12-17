@@ -48,26 +48,28 @@ function renderAt(path: string) {
 }
 
 describe('App', () => {
-  it('shows the landing page at the root', () => {
+  // Each page's code is downloaded when it is first opened, so the pages are found with
+  // findBy…, which waits for them.
+  it('shows the landing page at the root', async () => {
     renderAt('/')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/every word/i)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/every word/i)
   })
 
-  it('shows notebook pages inside the app frame', () => {
+  it('shows notebook pages inside the app frame', async () => {
     rememberSignIn()
     renderAt('/app/words/some-id/edit')
-    expect(screen.getByRole('link', { name: 'Topics' })).toHaveAttribute('href', '/app')
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Topics' })).toHaveAttribute('href', '/app')
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
   })
 
-  it('no longer has a page for adding a word', () => {
+  it('no longer has a page for adding a word', async () => {
     renderAt('/app/new')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/not found/i)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/not found/i)
   })
 
-  it('shows the not-found page for an unknown address', () => {
+  it('shows the not-found page for an unknown address', async () => {
     renderAt('/nowhere')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/not found/i)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/not found/i)
   })
 
   describe('signing in', () => {

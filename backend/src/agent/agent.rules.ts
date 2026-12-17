@@ -1,4 +1,4 @@
-import type { PartOfSpeech } from '../words/word.rules'
+import type { PartOfSpeech } from '@inkling/shared'
 
 /** Limits for what the helper is sent. */
 export const AGENT_LIMITS = {
@@ -70,7 +70,7 @@ export interface WordFill {
   /** Other common meanings of the term, in Vietnamese. Left out when there are none. */
   alternatives?: string[]
   /**
-   * For a phrase, its key words (see words/word-focus.ts), as the term writes them. Left out
+   * For a phrase, its key words (see shared/src/focus.ts), as the term writes them. Left out
    * for a single word, and when Penny gave none that are words of the term.
    */
   focus?: string

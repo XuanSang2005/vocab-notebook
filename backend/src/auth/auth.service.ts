@@ -1,3 +1,4 @@
+import { type AuthProvider, USER_LIMITS } from '@inkling/shared'
 import { randomBytes } from 'node:crypto'
 import {
   ConflictException,
@@ -13,13 +14,7 @@ import { IsNull, Repository } from 'typeorm'
 import { isUniqueViolation } from '../database/postgres-errors'
 import { Topic } from '../topics/topic.entity'
 import { Word } from '../words/word.entity'
-import {
-  AUTH_MESSAGES,
-  type AuthProvider,
-  normaliseEmail,
-  SESSION_LIFETIME,
-  USER_LIMITS,
-} from './auth.rules'
+import { AUTH_MESSAGES, normaliseEmail, SESSION_LIFETIME } from './auth.rules'
 import type { SignInDto } from './dto/sign-in.dto'
 import type { SignUpDto } from './dto/sign-up.dto'
 import { authorizeUrl, OAuthClient, type ProviderKeys } from './oauth-client'

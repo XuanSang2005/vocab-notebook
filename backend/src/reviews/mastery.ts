@@ -1,22 +1,13 @@
+import type { MasteryLevel } from '@inkling/shared'
 import { State } from 'ts-fsrs'
 import type { ReviewCard } from './review-card.entity'
 
 /**
  * How well a word is known, in four steps, from a word's review card. The word list shows it
- * as dots beside each word and lets the learner filter by it (GET /api/reviews/mastery).
- *
- * The frontend's MASTERY_LEVELS (frontend/src/types/mastery.ts) is the same list, in the same
- * order; keep the two in step.
- *
- * | Level      | Rule                                                              |
- * | ---------- | ----------------------------------------------------------------- |
- * | `new`      | no card yet (never reviewed), or a card still in the New state    |
- * | `learning` | the card is in the Learning or Relearning state (on its steps)    |
- * | `familiar` | the card is in the Review state, stability under 21 days          |
- * | `mastered` | the card is in the Review state, stability of 21 days or more     |
+ * as dots beside each word and lets the learner filter by it (GET /api/reviews/mastery). The
+ * levels and their rules are listed with MASTERY_LEVELS in @inkling/shared
+ * (shared/src/mastery.ts), which the frontend reads too.
  */
-export const MASTERY_LEVELS = ['new', 'learning', 'familiar', 'mastered'] as const
-export type MasteryLevel = (typeof MASTERY_LEVELS)[number]
 
 /**
  * From this stability (in days) on, a learned word counts as mastered. Anki calls a card

@@ -1,3 +1,5 @@
+import type { DayKey } from '@inkling/shared'
+
 /**
  * Calendar days, for the progress API. A day is written as its date, "2026-03-10" (a
  * `DayKey`), so days can be compared as text, used as map keys and sent as they are.
@@ -8,8 +10,8 @@
  * time zone is used, like GET /api/reviews/summary does.
  */
 
-/** A calendar day as "YYYY-MM-DD". */
-export type DayKey = string
+/** A calendar day as "YYYY-MM-DD" (shared with the frontend, shared/src/progress.ts). */
+export type { DayKey }
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

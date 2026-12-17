@@ -1,3 +1,4 @@
+import type { WordComparison } from '@inkling/shared'
 import { createHash } from 'node:crypto'
 import { countCharacters } from '../validation/max-characters.decorator'
 import { cutAt } from './practice.rules'
@@ -28,23 +29,11 @@ export const COMPARE_MESSAGES = {
   badAnswer: 'Penny could not compare these words. Try again in a moment.',
 }
 
-/** One example sentence on the card. */
-export interface ComparisonExample {
-  wordId: string
-  /** An English sentence that uses the word. */
-  sentence: string
-  /** The word exactly as the sentence spells it (for example "affected"). */
-  answer: string
-}
-
-/** The comparison card as the route sends it, the words in the order they were asked. */
-export interface WordComparisonCard {
-  wordIds: [string, string]
-  /** What tells the two apart, in Vietnamese, quoting the English words in English. */
-  explanation: string
-  /** One per word, in the order of `wordIds`. */
-  examples: [ComparisonExample, ComparisonExample]
-}
+/**
+ * The comparison card as the route sends it, the words in the order they were asked
+ * (`WordComparison` in @inkling/shared, which the frontend reads too).
+ */
+export type WordComparisonCard = WordComparison
 
 /** What the card depends on: if any of it changes, the card is written again. */
 interface ComparedWord {

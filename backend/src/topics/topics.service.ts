@@ -1,3 +1,4 @@
+import { isSameName, TOPIC_COLORS, type TopicColor } from '@inkling/shared'
 import {
   BadRequestException,
   ConflictException,
@@ -12,13 +13,7 @@ import type { CreateTopicDto } from './dto/create-topic.dto'
 import type { PublishTopicDto } from './dto/publish-topic.dto'
 import type { UpdateTopicDto } from './dto/update-topic.dto'
 import { Topic } from './topic.entity'
-import {
-  compareNames,
-  isSameName,
-  TOPIC_COLORS,
-  TOPIC_MESSAGES,
-  type TopicColor,
-} from './topic.rules'
+import { compareNames, TOPIC_MESSAGES } from './topic.rules'
 
 /**
  * Reads and writes topics in the database. The controller calls this; it knows nothing of HTTP bodies.

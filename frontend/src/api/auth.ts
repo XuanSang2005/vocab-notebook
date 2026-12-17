@@ -1,3 +1,4 @@
+import type { AuthProvider, SignInMethod } from '@inkling/shared'
 import { json, onSignedOut, request } from './http.ts'
 
 /** What the sign-in form sends. */
@@ -11,11 +12,12 @@ export interface NewAccount extends Credentials {
   name: string
 }
 
-/** The services a person can sign in with. The name is part of the URL: /api/auth/google. */
-export type SocialProvider = 'google' | 'facebook'
-
-/** How a person signed in: Google, Facebook, or an email and a password. */
-export type SignInMethod = SocialProvider | 'email'
+/**
+ * The services a person can sign in with (the name is part of the URL: /api/auth/google), and
+ * how a person signed in: one of them, or an email and a password. Shared with the server.
+ */
+export type SocialProvider = AuthProvider
+export type { SignInMethod }
 
 /** Who is signed in, as far as this browser knows. */
 export interface Session {
@@ -119,12 +121,27 @@ export function isSessionChecked(): boolean {
   return checked
 }
 
-/** Forgets who was signed in, on this browser and on the server. */
-export function signOut() {
+/**
+ * True from the moment the person signs out until someone signs in again on this page. The
+ * notebook pages then send them to the plain sign-in page, not to one that would bring them
+ * back where they were (RequireSignIn): they left on purpose.
+ */
+let signedOutByChoice = false
+
+/** True when the person signed out themselves (see `signedOutByChoice`). */
+export function isSignedOutByChoice(): boolean {
+  return signedOutByChoice
+}
+
+/**
+ * Forgets who was signed in, on this browser and on the server. The page need not wait for
+ * the server (the returned promise never rejects). If the request is lost, the cookie outlives
+ * this page and the person is signed in again the next time the app starts.
+ */
+export function signOut(): Promise<void> {
+  signedOutByChoice = true
   writeSession(null)
-  // Nothing waits for the answer. If the request is lost, the cookie outlives this page
-  // and the person is signed in again the next time the app starts.
-  void request<void>('/api/auth/sign-out', { method: 'POST' }).catch(() => {})
+  return request<void>('/api/auth/sign-out', { method: 'POST' }).catch(() => {})
 }
 
 /** The stored session exactly as saved (JSON text), or null. Read it through `useSession`. */
@@ -158,6 +175,7 @@ function remember(user: ServerUser | null) {
 }
 
 function writeSession(value: string | null) {
+  if (value !== null) signedOutByChoice = false
   // Nothing changed: no need to wake up every component that shows the session.
   if (value === readStoredSession()) return
   try {

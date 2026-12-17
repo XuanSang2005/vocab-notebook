@@ -1,8 +1,9 @@
+import { WORD_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsDefined, IsNotEmpty, IsOptional, IsString } from 'class-validator'
 import { trimText, trimTextOrNull } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { WORD_LIMITS, WORD_MESSAGES } from '../../words/word.rules'
+import { WORD_MESSAGES } from '../../words/word.rules'
 
 /**
  * The body of POST /api/agent/check-word: the text of a word that is about to be saved.

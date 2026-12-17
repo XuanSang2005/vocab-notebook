@@ -160,7 +160,7 @@ export interface AskedItem {
   /** The word as noted: a pattern's gap may hold only its fixed words (see `fitsTerm`). */
   term: string
   /**
-   * The word's key words (see words/word-focus.ts): when it has some, the gap holds only them,
+   * The word's key words (see shared/src/focus.ts): when it has some, the gap holds only them,
    * in the form the sentence needs, and the rest of the phrase stays in the sentence.
    */
   focus?: string | null

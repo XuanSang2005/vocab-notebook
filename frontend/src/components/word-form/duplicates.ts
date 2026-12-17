@@ -1,12 +1,14 @@
+import { normaliseTerm } from '@inkling/shared'
 import { useState } from 'react'
 import { useLoad } from '../../api/useLoad.ts'
 import { wordsApi } from '../../api/words.ts'
 import type { Word } from '../../types/word.ts'
 
-/** A term as it is compared: no difference of case, of spacing, or of how accents are stored. */
-export function normaliseTerm(term: string): string {
-  return term.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
-}
+/**
+ * A term as it is compared: no difference of case, of spacing, or of how accents are stored.
+ * The server compares the same way (an import, a copy from the library), with this function.
+ */
+export { normaliseTerm }
 
 /**
  * The word in `words` with the same term as `term`, apart from case and spacing, or null.

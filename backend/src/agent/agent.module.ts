@@ -5,6 +5,8 @@ import { WordsModule } from '../words/words.module'
 import { AgentController } from './agent.controller'
 import { AgentService } from './agent.service'
 import { aiClientProvider } from './ai-client'
+import { AiService } from './ai.service'
+import { AiUsage } from './ai-usage.entity'
 import { CompareController } from './compare.controller'
 import { CompareService } from './compare.service'
 import { FocusController } from './focus.controller'
@@ -21,7 +23,8 @@ import { TalkService } from './talk.service'
  */
 @Module({
   // word_comparisons: Penny's kept comparison cards (compare.service.ts).
-  imports: [TopicsModule, WordsModule, TypeOrmModule.forFeature([WordComparison])],
+  // ai_usage: the tokens of every AI call, and the daily limit (ai.service.ts).
+  imports: [TopicsModule, WordsModule, TypeOrmModule.forFeature([WordComparison, AiUsage])],
   controllers: [
     AgentController,
     CompareController,
@@ -30,6 +33,7 @@ import { TalkService } from './talk.service'
     TalkController,
   ],
   providers: [
+    AiService,
     AgentService,
     CompareService,
     FocusService,
