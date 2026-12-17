@@ -3,6 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
 import { Topic } from '../topics/topic.entity'
@@ -12,7 +13,6 @@ import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
 import { AgentController } from './agent.controller'
 import { AgentService } from './agent.service'
-import { AI_CLIENT } from './ai-client'
 
 /**
  * POST /agent/memory-aid. Kept apart from agent.controller.spec.ts so the route's tests sit
@@ -61,7 +61,7 @@ describe('POST /agent/memory-aid', () => {
         { provide: getRepositoryToken(Topic), useValue: database.topics },
         { provide: getRepositoryToken(Word), useValue: database.words },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
 
@@ -91,8 +91,8 @@ describe('POST /agent/memory-aid', () => {
     // The term goes to the AI as data, inside tags, with the instructions and the schema.
     const sent = create.mock.calls[0][0]
     expect(sent.model).toBe('claude-haiku-5-5')
-    expect(sent.system).toContain('Vietnamese learner of English')
-    expect(sent.system).toContain('An empty list is much better than a made-up split.')
+    expect(systemText(sent)).toContain('Vietnamese learner of English')
+    expect(systemText(sent)).toContain('An empty list is much better than a made-up split.')
     expect(sent.messages).toEqual([{ role: 'user', content: '<term>decision</term>' }])
     expect(sent.output_config.format.type).toBe('json_schema')
     expect(sent.output_config.format.schema.required).toEqual([

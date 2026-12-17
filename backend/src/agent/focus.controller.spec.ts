@@ -2,13 +2,13 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
 import { Topic } from '../topics/topic.entity'
 import { validationPipeOptions } from '../validation/validation.options'
 import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { AI_CLIENT } from './ai-client'
 import { FocusController } from './focus.controller'
 import { FocusService } from './focus.service'
 
@@ -39,7 +39,7 @@ describe('POST /agent/word-focus', () => {
         { provide: getRepositoryToken(Topic), useValue: database.topics },
         { provide: getRepositoryToken(Word), useValue: database.words },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
 
@@ -99,7 +99,7 @@ describe('POST /agent/word-focus', () => {
     expect((await database.words.findOneBy({ id: path.id }))?.focus).toBe('clear')
     // The phrases go to the AI as data, with their meanings, numbered from 0.
     const sent = create.mock.calls[0][0]
-    expect(sent.system).toContain('the partner word that cannot be swapped')
+    expect(systemText(sent)).toContain('the partner word that cannot be swapped')
     expect(sent.messages[0].content).toBe(
       '<phrase index="0">\n<term>meet hygiene standards</term>\n<meaning>meaning of meet hygiene standards</meaning>\n</phrase>\n' +
         '<phrase index="1">\n<term>a clear career path</term>\n<meaning>meaning of a clear career path</meaning>\n</phrase>',

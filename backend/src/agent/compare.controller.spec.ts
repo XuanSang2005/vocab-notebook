@@ -2,6 +2,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { FakeWordComparisonsRepository } from '../testing/fake-word-comparisons'
 import { createTestSession, type TestSession } from '../testing/test-app'
@@ -9,7 +10,6 @@ import { Topic } from '../topics/topic.entity'
 import { validationPipeOptions } from '../validation/validation.options'
 import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { AI_CLIENT } from './ai-client'
 import { CompareController } from './compare.controller'
 import { COMPARE_MESSAGES } from './compare.rules'
 import { CompareService } from './compare.service'
@@ -57,7 +57,7 @@ describe('POST /agent/compare-words (Penny’s comparison card)', () => {
         { provide: getRepositoryToken(Word), useValue: database.words },
         { provide: getRepositoryToken(WordComparison), useValue: comparisons },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
     app = moduleRef.createNestApplication()
@@ -105,7 +105,7 @@ describe('POST /agent/compare-words (Penny’s comparison card)', () => {
       ],
     })
     const sent = create.mock.calls[0][0]
-    expect(sent.system).toContain('Vietnamese')
+    expect(systemText(sent)).toContain('Vietnamese')
     expect(sent.messages[0].content).toContain('<term>effect</term>')
     expect(sent.messages[0].content).toContain('<meaning>ảnh hưởng đến (động từ)</meaning>')
     expect(sent.output_config.format.type).toBe('json_schema')

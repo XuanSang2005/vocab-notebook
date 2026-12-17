@@ -1,9 +1,6 @@
-import Anthropic from '@anthropic-ai/sdk'
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { WordsService } from '../words/words.service'
-import { askAi, textOf } from './ai-call'
-import { AI_CLIENT } from './ai-client'
-import { MODEL } from './agent.service'
+import { AiService, textOf } from './ai.service'
 import { describeFocusWords, FOCUS_FORMAT, FOCUS_INSTRUCTIONS } from './focus.prompt'
 import { isPhrase, readFocus } from './focus.rules'
 
@@ -13,7 +10,7 @@ export class FocusService {
   private readonly logger = new Logger(FocusService.name)
 
   constructor(
-    @Inject(AI_CLIENT) private readonly ai: Anthropic,
+    private readonly ai: AiService,
     private readonly words: WordsService,
   ) {}
 
@@ -32,16 +29,13 @@ export class FocusService {
     })
     if (words.length === 0) return []
 
-    const response = await askAi(this.logger, () =>
-      this.ai.messages.create({
-        model: MODEL,
-        max_tokens: 16000,
-        // A short, well-defined choice per phrase, made off screen: low effort is enough.
-        output_config: { effort: 'low', format: FOCUS_FORMAT },
-        system: FOCUS_INSTRUCTIONS,
-        messages: [{ role: 'user', content: describeFocusWords(words) }],
-      }),
-    )
+    const response = await this.ai.ask(userId, 'focus', {
+      max_tokens: 16000,
+      // A short, well-defined choice per phrase, made off screen: low effort is enough.
+      output_config: { effort: 'low', format: FOCUS_FORMAT },
+      system: FOCUS_INSTRUCTIONS,
+      messages: [{ role: 'user', content: describeFocusWords(words) }],
+    })
     if (response.stop_reason !== 'end_turn') {
       this.logger.warn(`The AI picked no key words (stop: ${response.stop_reason}).`)
       return []

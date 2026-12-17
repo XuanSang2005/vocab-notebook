@@ -3,6 +3,7 @@ import { type INestApplication, ValidationPipe } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { getRepositoryToken } from '@nestjs/typeorm'
 import request from 'supertest'
+import { fakeAiProviders, systemText } from '../testing/fake-ai'
 import { FakeDatabase } from '../testing/fake-database'
 import { createTestSession, type TestSession } from '../testing/test-app'
 import { Topic } from '../topics/topic.entity'
@@ -10,7 +11,6 @@ import { TopicsService } from '../topics/topics.service'
 import { validationPipeOptions } from '../validation/validation.options'
 import { Word } from '../words/word.entity'
 import { WordsService } from '../words/words.service'
-import { AI_CLIENT } from './ai-client'
 import { TalkController } from './talk.controller'
 import { TALK_MESSAGES } from './talk.rules'
 import { TalkService } from './talk.service'
@@ -65,7 +65,7 @@ describe('the talk routes', () => {
         { provide: getRepositoryToken(Topic), useValue: database.topics },
         { provide: getRepositoryToken(Word), useValue: database.words },
         // A fake AI, so these tests never call the real API (and need no key).
-        { provide: AI_CLIENT, useValue: { messages: { create } } },
+        ...fakeAiProviders(create),
       ],
     }).compile()
 
@@ -124,7 +124,7 @@ describe('the talk routes', () => {
       expect(create).toHaveBeenCalledTimes(1)
       const sent = create.mock.calls[0][0]
       expect(sent.model).toBe('claude-haiku-5-5')
-      expect(sent.system).toContain('exactly one question')
+      expect(systemText(sent)).toContain('exactly one question')
       expect(sent.output_config.format.type).toBe('json_schema')
       const content: string = sent.messages[0].content
       expect(content).toContain(
@@ -260,7 +260,7 @@ describe('the talk routes', () => {
         better: 'We clean every hour to meet hygiene standards, even during the lunch rush.',
       })
       const sent = create.mock.calls[0][0]
-      expect(sent.system).toContain('Judge each word on its own')
+      expect(systemText(sent)).toContain('Judge each word on its own')
       expect(sent.messages[0].content).toBe(
         [
           `<question>${QUESTION}</question>`,

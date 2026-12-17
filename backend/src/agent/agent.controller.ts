@@ -27,8 +27,8 @@ export class AgentController {
   /** POST /api/agent/check-word: a word about to be saved in, corrections out (often none). */
   @Post('check-word')
   @HttpCode(200)
-  async checkWord(@Body() body: CheckWordDto) {
-    return { issues: await this.agent.checkWord(body) }
+  async checkWord(@CurrentUser() user: User, @Body() body: CheckWordDto) {
+    return { issues: await this.agent.checkWord(user.id, body) }
   }
 
   /**
@@ -37,8 +37,8 @@ export class AgentController {
    */
   @Post('fill-word')
   @HttpCode(200)
-  fillWord(@Body() body: FillWordDto) {
-    return this.agent.fillWord(body)
+  fillWord(@CurrentUser() user: User, @Body() body: FillWordDto) {
+    return this.agent.fillWord(user.id, body)
   }
 
   /**
@@ -47,8 +47,8 @@ export class AgentController {
    */
   @Post('memory-aid')
   @HttpCode(200)
-  memoryAid(@Body() body: MemoryAidDto) {
-    return this.agent.memoryAid(body)
+  memoryAid(@CurrentUser() user: User, @Body() body: MemoryAidDto) {
+    return this.agent.memoryAid(user.id, body)
   }
 
   /**
