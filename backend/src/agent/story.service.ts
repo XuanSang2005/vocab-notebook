@@ -6,7 +6,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common'
 import { WordsService } from '../words/words.service'
-import { AiService, textOf } from './ai.service'
+import { AiService, cachedSystem, textOf } from './ai.service'
 import { describeStoryWords, STORY_FORMAT, STORY_INSTRUCTIONS } from './story.prompt'
 import { readStory, type Story, STORY_LIMITS, STORY_MESSAGES } from './story.rules'
 
@@ -46,7 +46,7 @@ export class StoryService {
         // six words into one story needs a moment of planning; the learner waits a little
         // longer for a passage worth reading. A broken one is still asked for again.
         output_config: { effort: 'medium', format: STORY_FORMAT },
-        system: STORY_INSTRUCTIONS,
+        system: cachedSystem(STORY_INSTRUCTIONS),
         messages: [{ role: 'user', content: describeStoryWords(asked) }],
       })
 

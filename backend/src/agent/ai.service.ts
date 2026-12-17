@@ -129,6 +129,17 @@ export class AiService {
   }
 }
 
+/**
+ * A system prompt the API may keep in its prompt cache. The cache is a prefix match, so a
+ * later call that starts with the same text reads it at about a tenth of the price for five
+ * minutes. Use it only for fixed text above the model's minimum cacheable length (512 tokens
+ * for Claude Haiku 5.5, about 2,000 characters of English): a shorter prompt is never cached,
+ * and the mark would only mislead.
+ */
+export function cachedSystem(...parts: string[]): Anthropic.TextBlockParam[] {
+  return parts.map((text) => ({ type: 'text', text, cache_control: { type: 'ephemeral' } }))
+}
+
 /** The text of an answer, without the thinking and other non-text parts. */
 export function textOf(response: Anthropic.Message): string {
   return response.content

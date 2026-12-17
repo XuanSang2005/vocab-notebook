@@ -27,7 +27,7 @@ import {
   type WordFill,
   type WordIssue,
 } from './agent.rules'
-import { AiService, textOf } from './ai.service'
+import { AiService, cachedSystem, textOf } from './ai.service'
 import { isPhrase, usableFocus } from './focus.rules'
 import {
   describeMemoryAidRequest,
@@ -96,8 +96,12 @@ export class AgentService {
       max_tokens: 16000,
       // A chat answer needs little deliberation; low effort keeps Penny quick.
       output_config: { effort: 'low' },
-      // The fixed instructions come first and the notebook, which changes, after them.
-      system: `${CHAT_INSTRUCTIONS}\n\n${describeNotebook(topics, words)}`,
+      // The fixed instructions come first and the notebook, which changes, after them. Both
+      // are cached: the instructions are the same for everyone, and the notebook is the same
+      // for every message of a conversation unless a word is added meanwhile.
+      system: cachedSystem(CHAT_INSTRUCTIONS, describeNotebook(topics, words)),
+      // And the conversation itself: each message reads the one before it from the cache.
+      cache_control: { type: 'ephemeral' },
       messages: messages.map(({ role, content }) => ({ role, content })),
     })
 
@@ -153,7 +157,7 @@ export class AgentService {
     const response = await this.ai.ask(userId, 'fill', {
       max_tokens: 16000,
       output_config: { effort: 'low', format: FILL_FORMAT },
-      system: FILL_INSTRUCTIONS,
+      system: cachedSystem(FILL_INSTRUCTIONS),
       messages: [{ role: 'user', content: [`<term>${term}</term>`, ...hints].join('\n') }],
     })
 
@@ -188,7 +192,7 @@ export class AgentService {
       max_tokens: 16000,
       // The learner waits for this one, so keep it quick, like "Fill with Penny".
       output_config: { effort: 'low', format: MEMORY_AID_FORMAT },
-      system: MEMORY_AID_INSTRUCTIONS,
+      system: cachedSystem(MEMORY_AID_INSTRUCTIONS),
       messages: [{ role: 'user', content: describeMemoryAidRequest(word) }],
     })
 
@@ -225,7 +229,7 @@ export class AgentService {
       max_tokens: 16000,
       // Wrong-but-plausible sentences take some care; these are written ahead, off screen.
       output_config: { effort: 'medium', format: QUESTIONS_FORMAT },
-      system: QUESTIONS_INSTRUCTIONS,
+      system: cachedSystem(QUESTIONS_INSTRUCTIONS),
       messages: [{ role: 'user', content: describeItems(asked) }],
     })
 
@@ -252,7 +256,7 @@ export class AgentService {
       max_tokens: 16000,
       // The learner waits for this one: keep it quick.
       output_config: { effort: 'low', format: GRADE_FORMAT },
-      system: GRADE_INSTRUCTIONS,
+      system: cachedSystem(GRADE_INSTRUCTIONS),
       messages: [{ role: 'user', content: describeGrading(word, kind, answer, source ?? null) }],
     })
 

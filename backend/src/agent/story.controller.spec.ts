@@ -118,6 +118,8 @@ describe('POST /agent/story', () => {
     const sent = create.mock.calls[0][0]
     expect(sent.model).toBe('claude-haiku-5-5')
     expect(systemText(sent)).toContain('{{n|form}}')
+    // The long fixed instructions are cached, so every story after the first reads them cheaply.
+    expect(sent.system[0].cache_control).toEqual({ type: 'ephemeral' })
     expect(sent.output_config.format.type).toBe('json_schema')
     const content: string = sent.messages[0].content
     expect(content).toContain(

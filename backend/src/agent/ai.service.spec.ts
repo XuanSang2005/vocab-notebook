@@ -109,6 +109,44 @@ describe('the AI layer', () => {
     })
   })
 
+  describe('prompt caching', () => {
+    it('caches the chat instructions, the notebook and the conversation', async () => {
+      await start()
+      await app.get(WordsService).create(session.user!.id, { ...word, tags: [] })
+
+      await chat()
+
+      const sent = create.mock.calls[0][0]
+      // Two system blocks, each a cache breakpoint: the fixed instructions first, then the
+      // notebook; and the top-level mark caches the conversation up to the last message.
+      expect(sent.system).toHaveLength(2)
+      expect(sent.system[0].text).toContain('You are Penny')
+      expect(sent.system[1].text).toContain('- layover: A short stop between flights.')
+      for (const block of sent.system) expect(block.cache_control).toEqual({ type: 'ephemeral' })
+      expect(sent.cache_control).toEqual({ type: 'ephemeral' })
+    })
+
+    it('sends the same cached prefix for every message of a conversation', async () => {
+      await start()
+
+      await chat()
+      await chat()
+
+      expect(create.mock.calls[1][0].system).toEqual(create.mock.calls[0][0].system)
+    })
+
+    it('does not mark a system prompt too short to be cached', async () => {
+      await start()
+
+      await check()
+
+      // The proof-reading instructions are below the minimum cacheable length.
+      const sent = create.mock.calls[0][0]
+      expect(typeof sent.system).toBe('string')
+      expect(sent.cache_control).toBeUndefined()
+    })
+  })
+
   describe('usage', () => {
     it('records the tokens of every call, per user, feature and day', async () => {
       await start()
