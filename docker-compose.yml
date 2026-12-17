@@ -1,0 +1,43 @@
+# Inkling and its database on one machine: `docker compose up --build`, then open
+# http://localhost:8080 (or APP_PORT). Settings come from `.env` next to this file: copy
+# backend/.env.example there and fill it in. See docs/deployment.md.
+name: inkling
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: inkling
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inkling}
+      POSTGRES_DB: inkling
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U inkling -d inkling']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    image: inkling:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # SESSION_SECRET, APP_URL, the AI key, the Google/Facebook and VAPID keys. The app starts
+    # without the file too: then sign-in, Penny and reminders say they are not set up.
+    env_file:
+      - path: .env
+        required: false
+    # These win over .env: the database is the `db` service above, and the app listens on 3000
+    # inside the container.
+    environment:
+      DATABASE_URL: postgres://inkling:${POSTGRES_PASSWORD:-inkling}@db:5432/inkling
+      PORT: '3000'
+    ports:
+      - '${APP_PORT:-8080}:3000'
+
+volumes:
+  db-data:
