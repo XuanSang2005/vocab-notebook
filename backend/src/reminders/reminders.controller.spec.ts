@@ -40,6 +40,8 @@ describe('reminders', () => {
   let publicKey: string | null
   let sent: Array<{ target: PushTarget; message: ReminderMessage }>
   let outcomes: Map<string, SendOutcome>
+  /** Called with each message the fake push sender is asked to send. */
+  let onSend: (target: PushTarget) => void
 
   beforeEach(async () => {
     database = new FakeDatabase()
@@ -49,12 +51,14 @@ describe('reminders', () => {
     publicKey = 'BServerPublicKey'
     sent = []
     outcomes = new Map()
+    onSend = () => {}
     const sender = {
       get publicKey() {
         return publicKey
       },
       send: async (target: PushTarget, message: ReminderMessage) => {
         sent.push({ target, message })
+        onSend(target)
         // Something unexpected, such as the database going away halfway.
         if (target.endpoint.endsWith('/broken')) throw new Error('boom')
         return outcomes.get(target.endpoint) ?? 'sent'
@@ -362,6 +366,26 @@ describe('reminders', () => {
       publicKey = null
       await service.sendDueReminders()
       expect(sent).toEqual([])
+    })
+
+    it('stops before the next person once asked to stop, and reaches them next time', async () => {
+      await subscribe('phone')
+      await addDueWords(2)
+      session.signInAsNewUser('Bob')
+      await subscribe('bob-phone')
+      await addDueWords(3, -HOUR, session.user!.id)
+      // The server starts shutting down while the first person's reminder is on its way.
+      const stop = new AbortController()
+      onSend = () => stop.abort()
+
+      await service.sendDueReminders(stop.signal)
+      expect(sent.map((item) => item.target.endpoint)).toEqual([subscription('phone').endpoint])
+
+      await service.sendDueReminders()
+      expect(sent.map((item) => item.target.endpoint)).toEqual([
+        subscription('phone').endpoint,
+        subscription('bob-phone').endpoint,
+      ])
     })
 
     it('goes on with the next person when one person’s reminder throws', async () => {

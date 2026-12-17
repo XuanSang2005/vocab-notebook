@@ -9,6 +9,9 @@ async function bootstrap() {
   // Lines logged while the app starts wait until pino (LoggingModule) takes over.
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { bufferLogs: true })
   app.useLogger(app.get(Logger))
+  // On SIGTERM (a container stopping) or Ctrl+C, the app closes in order: the reminder job
+  // finishes its run, then the HTTP server and the database connections close.
+  app.enableShutdownHooks()
   // Room for an import of many words (see JSON_BODY_LIMIT).
   app.useBodyParser('json', { limit: JSON_BODY_LIMIT })
   // Every route is served under /api, e.g. GET /api/health.
