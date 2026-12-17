@@ -42,7 +42,8 @@ const GRADE_TIMEOUT = 30_000
 /**
  * Asks Penny for questions about 4 to 8 of the learner's words. Rejects with an `ApiError`: 503
  * when Penny is unavailable (no AI key, busy), 502 when she could not write usable questions,
- * 404 when one of the words was deleted, 0 when the server cannot be reached or it took too long.
+ * 404 when one of the words was deleted, 429 when the learner has used Penny up for the day,
+ * 0 when the server cannot be reached or it took too long.
  */
 export function writeTalk(wordIds: string[]): Promise<Talk> {
   return request<Talk>('/api/agent/talk', {
