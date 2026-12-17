@@ -12,6 +12,7 @@ import {
   Res,
 } from '@nestjs/common'
 import type { CookieOptions, Request, Response } from 'express'
+import { CountsAsSignInTry } from '../security/rate-limit'
 import {
   type AuthProvider,
   isAuthProvider,
@@ -72,9 +73,11 @@ export class AuthController {
 
   /**
    * POST /api/auth/sign-up `{ name, email, password }`: makes an account, signs the person in
-   * and answers 201 with `{ user }`. 400 for a bad field, 409 when the email has an account.
+   * and answers 201 with `{ user }`. 400 for a bad field, 409 when the email has an account,
+   * 429 after too many tries from one address (see rate-limit.ts).
    */
   @Post('sign-up')
+  @CountsAsSignInTry()
   async signUp(
     @Body() body: SignUpDto,
     @Req() request: Request,
@@ -88,8 +91,10 @@ export class AuthController {
   /**
    * POST /api/auth/sign-in `{ email, password }`: signs the person in and answers 200 with
    * `{ user }`, or 401 "Wrong email or password." for an unknown email or a wrong password.
+   * 429 after too many tries from one address, so nobody can guess passwords at speed.
    */
   @Post('sign-in')
+  @CountsAsSignInTry()
   @HttpCode(200)
   async signIn(
     @Body() body: SignInDto,

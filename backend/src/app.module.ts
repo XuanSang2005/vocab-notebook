@@ -9,6 +9,7 @@ import { LoggingModule } from './logging/logging.module'
 import { ProgressModule } from './progress/progress.module'
 import { RemindersModule } from './reminders/reminders.module'
 import { ReviewsModule } from './reviews/reviews.module'
+import { RateLimitModule } from './security/rate-limit'
 import { TopicsModule } from './topics/topics.module'
 import { WordsModule } from './words/words.module'
 
@@ -17,6 +18,8 @@ import { WordsModule } from './words/words.module'
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     LoggingModule,
+    // Before AuthModule, so its guard runs first: a flood is turned away before anything else.
+    RateLimitModule,
     DatabaseModule,
     HealthModule,
     AuthModule,
