@@ -24,5 +24,12 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // npm run test:coverage. A report only for now: no minimum is enforced.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/test/**'],
+      reporter: ['text-summary', 'html', 'lcov'],
+    },
   },
 })

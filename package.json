@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "test:e2e": "npm run e2e -w e2e",
+    "test:coverage": "npm run test:coverage --workspaces --if-present",
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
