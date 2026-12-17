@@ -4,11 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "workspaces": [
+    "shared",
     "frontend",
     "backend"
   ],
   "scripts": {
-    "dev": "concurrently -n frontend,backend -c blue,green \"npm run dev -w frontend\" \"npm run dev -w backend\"",
+    "dev": "npm run build -w @inkling/shared && concurrently -n shared,frontend,backend -c magenta,blue,green \"npm run dev -w @inkling/shared\" \"npm run dev -w frontend\" \"npm run dev -w backend\"",
     "dev:frontend": "npm run dev -w frontend",
     "dev:backend": "npm run dev -w backend",
     "build": "npm run build --workspaces",

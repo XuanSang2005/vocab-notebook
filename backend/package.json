@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "scripts": {
-    "dev": "nest start --watch",
+    "prebuild": "npm run build -w @inkling/shared",
     "build": "nest build",
+    "predev": "npm run build -w @inkling/shared",
+    "dev": "nest start --watch",
     "start": "node dist/main",
+    "pretypecheck": "npm run build -w @inkling/shared",
     "typecheck": "tsc --noEmit",
+    "pretest": "npm run build -w @inkling/shared",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typeorm": "nest build && typeorm -d dist/database/data-source.js",
+    "typeorm": "npm run build && typeorm -d dist/database/data-source.js",
     "migration:generate": "npm run typeorm -- migration:generate",
     "migration:run": "npm run typeorm -- migration:run",
     "migration:revert": "npm run typeorm -- migration:revert"
@@ -28,6 +32,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
+    "@inkling/shared": "*",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.6.3",
