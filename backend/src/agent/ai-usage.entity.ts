@@ -1,4 +1,11 @@
-import { Column, CreateDateColumn, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
+import {
+  Column,
+  CreateDateColumn,
+  Entity,
+  ForeignKey,
+  Index,
+  PrimaryGeneratedColumn,
+} from 'typeorm'
 import { User } from '../auth/user.entity'
 import type { AiFeature } from './ai.rules'
 
@@ -16,7 +23,7 @@ import type { AiFeature } from './ai.rules'
 @Index(['userId', 'day'])
 export class AiUsage {
   /** A uuid that PostgreSQL makes up when the row is inserted. */
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string
 
   /** Who the call was for. Deleting the user deletes their usage (ON DELETE CASCADE). */
