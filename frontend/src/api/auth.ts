@@ -1,3 +1,4 @@
+import type { AuthProvider, SignInMethod } from '@inkling/shared'
 import { json, onSignedOut, request } from './http.ts'
 
 /** What the sign-in form sends. */
@@ -11,11 +12,12 @@ export interface NewAccount extends Credentials {
   name: string
 }
 
-/** The services a person can sign in with. The name is part of the URL: /api/auth/google. */
-export type SocialProvider = 'google' | 'facebook'
-
-/** How a person signed in: Google, Facebook, or an email and a password. */
-export type SignInMethod = SocialProvider | 'email'
+/**
+ * The services a person can sign in with (the name is part of the URL: /api/auth/google), and
+ * how a person signed in: one of them, or an email and a password. Shared with the server.
+ */
+export type SocialProvider = AuthProvider
+export type { SignInMethod }
 
 /** Who is signed in, as far as this browser knows. */
 export interface Session {

@@ -8,7 +8,7 @@ export const SOCIAL_PROVIDERS: { id: SocialProvider; name: string }[] = [
 
 /**
  * What to tell a person the server sent back to /login?error=<reason>&provider=<name>
- * (the reasons are in backend/src/auth/auth.rules.ts). Null when the address has no error.
+ * (the reasons are `SignInFailure` in shared/src/auth.ts). Null when the address has no error.
  */
 export function socialFailureMessage(error: string | null, provider: string | null): string | null {
   if (!error) return null
@@ -20,19 +20,7 @@ export function socialFailureMessage(error: string | null, provider: string | nu
 }
 
 /**
- * The longest `next` kept: room for a word picked up on another site
- * (/app/capture?term=…&context=…&url=…). The server's NEXT_PATH_MAX is the same.
+ * `next` from /login?next=… when it is a notebook page (/app or below), else null. The server
+ * checks the same for Google and Facebook with the very same function (shared/src/auth.ts).
  */
-const NEXT_PATH_MAX = 2000
-
-/**
- * `next` from /login?next=… when it is a notebook page (/app or below), else null. Anything
- * else, such as another site's address, is ignored, so a link cannot send a person off the
- * app after they sign in. The server checks the same for Google and Facebook.
- */
-export function safeNextPath(next: string | null): string | null {
-  if (!next || next.length > NEXT_PATH_MAX) return null
-  if (!/^\/app(?:[/?#]|$)/.test(next) || next.includes('\\') || next.includes('//')) return null
-  if (Array.from(next).some((character) => character.charCodeAt(0) < 32)) return null
-  return next
-}
+export { safeNextPath } from '@inkling/shared'
