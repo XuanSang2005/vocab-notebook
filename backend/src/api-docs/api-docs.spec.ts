@@ -1,8 +1,10 @@
 import type { INestApplication } from '@nestjs/common'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { DataSource } from 'typeorm'
 import { HealthController } from '../health/health.controller'
+import { API_DOCS_CSP, applyHttpSecurity } from '../security/http-security'
 import { apiDocsEnabled, setUpApiDocs } from './api-docs'
 
 describe('apiDocsEnabled', () => {
@@ -27,7 +29,9 @@ describe('setUpApiDocs', () => {
       controllers: [HealthController],
       providers: [{ provide: DataSource, useValue: { query: async () => [] } }],
     }).compile()
-    app = moduleRef.createNestApplication()
+    app = moduleRef.createNestApplication<NestExpressApplication>()
+    // The same order as main.ts.
+    applyHttpSecurity(app as NestExpressApplication, { get: () => undefined })
     app.setGlobalPrefix('api')
     setUpApiDocs(app, env)
     await app.init()
@@ -47,6 +51,18 @@ describe('setUpApiDocs', () => {
     expect(json.status).toBe(200)
     expect(json.body.info.title).toBe('Inkling API')
     expect(json.body.paths['/api/health'].get.tags).toEqual(['Health'])
+  })
+
+  it("lets Swagger UI run its inline script, but keeps the API's strict policy", async () => {
+    await startApp({})
+
+    const page = await request(app.getHttpServer()).get('/api/docs')
+    expect(page.headers['content-security-policy']).toBe(API_DOCS_CSP)
+
+    const health = await request(app.getHttpServer()).get('/api/health')
+    expect(health.headers['content-security-policy']).toBe(
+      "default-src 'none';frame-ancestors 'none'",
+    )
   })
 
   it('serves nothing in production', async () => {

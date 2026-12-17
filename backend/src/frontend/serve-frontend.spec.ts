@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import { DataSource } from 'typeorm'
 import { HealthController } from '../health/health.controller'
+import { APP_PAGE_CSP, applyHttpSecurity } from '../security/http-security'
 import { ALWAYS_ASK, FOREVER } from './frontend.rules'
 import { serveFrontend } from './serve-frontend'
 
@@ -27,6 +28,7 @@ describe('serveFrontend', () => {
     }).compile()
     app = moduleRef.createNestApplication<NestExpressApplication>()
     // The same order as main.ts.
+    applyHttpSecurity(app, { get: () => undefined })
     app.setGlobalPrefix('api')
     serveFrontend(app, dist)
     await app.init()
@@ -64,6 +66,22 @@ describe('serveFrontend', () => {
     const unknown = await request(app.getHttpServer()).get('/api/no-such-thing')
     expect(unknown.status).toBe(404)
     expect(unknown.headers['content-type']).toContain('application/json')
+  })
+
+  it("gives the app's files the page policy, and leaves the API its strict one", async () => {
+    // Under the API's policy (default-src 'none') the page could not run its scripts, and the
+    // service worker could not fetch the files it keeps for offline use.
+    for (const path of ['/', '/app/review', '/sw.js', '/assets/index-abc123.js']) {
+      const response = await request(app.getHttpServer()).get(path)
+      expect(response.headers['content-security-policy']).toBe(APP_PAGE_CSP)
+    }
+    expect(APP_PAGE_CSP).toContain("script-src 'self'")
+    expect(APP_PAGE_CSP).not.toMatch(/script-src[^;]*unsafe-inline/)
+
+    const health = await request(app.getHttpServer()).get('/api/health')
+    expect(health.headers['content-security-policy']).toBe(
+      "default-src 'none';frame-ancestors 'none'",
+    )
   })
 
   it('answers a missing file with 404, not with the page', async () => {

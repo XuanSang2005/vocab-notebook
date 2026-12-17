@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import type { NextFunction, Request, Response } from 'express'
 import { SESSION_COOKIE } from '../auth/auth.rules'
+import { API_DOCS_CSP } from '../security/http-security'
 
 /** Where the API docs are served: the page, and the OpenAPI document at /api/docs-json. */
 export const API_DOCS_PATH = 'api/docs'
@@ -34,5 +36,10 @@ export function setUpApiDocs(app: INestApplication, env = process.env): void {
     .addSecurityRequirements('cookie')
     .build()
   const document = SwaggerModule.createDocument(app, config)
+  // Swagger UI is a page with inline scripts: give it its own policy in place of the API's.
+  app.use(`/${API_DOCS_PATH}`, (_request: Request, response: Response, next: NextFunction) => {
+    response.setHeader('Content-Security-Policy', API_DOCS_CSP)
+    next()
+  })
   SwaggerModule.setup(API_DOCS_PATH, app, document)
 }
