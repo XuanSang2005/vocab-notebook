@@ -1,6 +1,7 @@
+import { REVIEW_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsInt, IsOptional, IsUUID, Max, Min, ValidateIf } from 'class-validator'
-import { REVIEW_LIMITS, REVIEW_MESSAGES } from '../reviews.rules'
+import { REVIEW_MESSAGES } from '../reviews.rules'
 import { UNSORTED } from '../mastery'
 
 /**

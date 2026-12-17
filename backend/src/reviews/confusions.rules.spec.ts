@@ -1,4 +1,5 @@
-import { CONFUSION_LIMITS, rankConfusions, type Mixup } from './confusions.rules'
+import { CONFUSION_LIMITS } from '@inkling/shared'
+import { rankConfusions, type Mixup } from './confusions.rules'
 
 const AT = Date.parse('2026-03-10T12:00:00.000Z')
 const MINUTE = 60_000

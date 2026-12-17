@@ -1,7 +1,7 @@
+import type { PartOfSpeech } from '@inkling/shared'
 import { Column, CreateDateColumn, Entity, ForeignKey, Index, PrimaryColumn } from 'typeorm'
 import { User } from '../auth/user.entity'
 import { Topic } from '../topics/topic.entity'
-import type { PartOfSpeech } from './word.rules'
 
 /**
  * One vocabulary entry the user has noted. A row of the `words` table.
@@ -32,7 +32,7 @@ export class Word {
   @Column({ type: 'varchar', length: 80, nullable: true })
   ipa: string | null
 
-  /** One of PARTS_OF_SPEECH in word.rules.ts. Null when not given. */
+  /** One of PARTS_OF_SPEECH (shared/src/word.ts). Null when not given. */
   @Column({ name: 'part_of_speech', type: 'varchar', length: 20, nullable: true })
   partOfSpeech: PartOfSpeech | null
 
@@ -46,7 +46,7 @@ export class Word {
   /**
    * The key words of the term: the one to three words, side by side, a learner most needs to
    * remember ("meet" in "meet hygiene standards"). Review gaps ask only for these and leave the
-   * rest of the phrase in the sentence. Written as the term writes them (see word-focus.ts).
+   * rest of the phrase in the sentence. Written as the term writes them (see shared/src/focus.ts).
    * Null until the learner or Penny gives them; a gap then asks for the whole term.
    */
   @Column({ type: 'varchar', length: 80, nullable: true })

@@ -1,24 +1,14 @@
+import { CONFUSION_LIMITS } from '@inkling/shared'
+
 /**
  * The rule that turns wrong answers into "pairs of words the learner mixes up", with no
  * database: GET /api/reviews/confusions reads the answers and hands them to `rankConfusions`.
  *
  * A mix-up is a wrong answer that picked another of the learner's words (see
  * `ReviewLog.chosenWordId`). "affect" picked for "effect" and "effect" picked for "affect" are
- * the same pair: the learner cannot tell the two apart, whichever was asked.
+ * the same pair: the learner cannot tell the two apart, whichever was asked. The limits
+ * (CONFUSION_LIMITS) are shared with the frontend (@inkling/shared, shared/src/confusion.ts).
  */
-
-export const CONFUSION_LIMITS = {
-  /**
-   * A pair counts once it was mixed up this many times. Once can be a slip of the finger or a
-   * guess between options; twice in the window is a pattern worth a comparison card.
-   */
-  minTimes: 2,
-  /** Days back when `days` is left out: long enough for a word to come up a few times. */
-  daysDefault: 30,
-  daysMax: 90,
-  /** The most pairs sent: a short list to work through, not a report. */
-  pairsMax: 10,
-}
 
 /** A wrong answer about `wordId` that picked `chosenWordId` instead. */
 export interface Mixup {

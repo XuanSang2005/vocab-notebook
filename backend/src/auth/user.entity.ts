@@ -1,5 +1,5 @@
+import type { SignInMethod } from '@inkling/shared'
 import { Column, CreateDateColumn, Entity, PrimaryColumn, Unique } from 'typeorm'
-import type { SignInMethod } from './auth.rules'
 
 /**
  * Someone who has signed in with Google or Facebook, or made an account with an email and a

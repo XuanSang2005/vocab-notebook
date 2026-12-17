@@ -1,14 +1,9 @@
+import { type PartOfSpeech, PARTS_OF_SPEECH, WORD_LIMITS } from '@inkling/shared'
 import { Transform } from 'class-transformer'
 import { IsDefined, IsIn, IsNotEmpty, IsOptional, IsString } from 'class-validator'
 import { trimText, trimTextOrNull } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import {
-  normalisePartOfSpeech,
-  type PartOfSpeech,
-  PARTS_OF_SPEECH,
-  WORD_LIMITS,
-  WORD_MESSAGES,
-} from '../../words/word.rules'
+import { normalisePartOfSpeech, WORD_MESSAGES } from '../../words/word.rules'
 
 /**
  * The body of POST /api/agent/memory-aid: the term, and what the learner knows about it so far

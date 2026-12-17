@@ -1,3 +1,4 @@
+import { REVIEW_LIMITS } from '@inkling/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -17,7 +18,7 @@ import {
 } from 'class-validator'
 import { trimText } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import { REVIEW_LIMITS, REVIEW_MESSAGES } from '../reviews.rules'
+import { REVIEW_MESSAGES } from '../reviews.rules'
 
 /**
  * One quiz answer in the body of POST /api/reviews.

@@ -1,3 +1,4 @@
+import { normaliseTerm } from '@inkling/shared'
 import {
   BadRequestException,
   ConflictException,
@@ -10,7 +11,7 @@ import { isUniqueViolation } from '../database/postgres-errors'
 import { Topic } from '../topics/topic.entity'
 import { TOPIC_MESSAGES } from '../topics/topic.rules'
 import { Word } from '../words/word.entity'
-import { normaliseTerm, WORD_MESSAGES } from '../words/word.rules'
+import { WORD_MESSAGES } from '../words/word.rules'
 import { findSharedTopic } from './library.service'
 import { copyName, LIBRARY_MESSAGES } from './library.rules'
 import type { LibraryCopyReport } from './library.types'

@@ -1,4 +1,5 @@
 import type Anthropic from '@anthropic-ai/sdk'
+import type { ComparisonExample } from '@inkling/shared'
 import {
   BadGatewayException,
   BadRequestException,
@@ -17,7 +18,6 @@ import { COMPARE_FORMAT, COMPARE_INSTRUCTIONS, describePair } from './compare.pr
 import {
   COMPARE_MESSAGES,
   comparisonSource,
-  type ComparisonExample,
   readComparison,
   storedOrder,
   type WordComparisonCard,

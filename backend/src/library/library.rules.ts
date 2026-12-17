@@ -1,4 +1,4 @@
-import { isSameName, TOPIC_LIMITS } from '../topics/topic.rules'
+import { isSameName, TOPIC_LIMITS } from '@inkling/shared'
 
 /**
  * The messages of the library's routes. The frontend shows these to the user as they are, so

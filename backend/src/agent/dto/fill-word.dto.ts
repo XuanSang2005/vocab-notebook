@@ -1,3 +1,4 @@
+import { type PartOfSpeech, PARTS_OF_SPEECH, WORD_LIMITS } from '@inkling/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   IsDefined,
@@ -10,13 +11,7 @@ import {
 } from 'class-validator'
 import { trimText, trimTextOrNull } from '../../validation/field-helpers'
 import { MaxCharacters } from '../../validation/max-characters.decorator'
-import {
-  normalisePartOfSpeech,
-  type PartOfSpeech,
-  PARTS_OF_SPEECH,
-  WORD_LIMITS,
-  WORD_MESSAGES,
-} from '../../words/word.rules'
+import { normalisePartOfSpeech, WORD_MESSAGES } from '../../words/word.rules'
 import { FILL_MESSAGES } from '../agent.rules'
 
 /**

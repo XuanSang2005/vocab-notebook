@@ -1,3 +1,4 @@
+import type { TopicColor } from '@inkling/shared'
 import {
   Column,
   CreateDateColumn,
@@ -8,7 +9,6 @@ import {
   VirtualColumn,
 } from 'typeorm'
 import { User } from '../auth/user.entity'
-import type { TopicColor } from './topic.rules'
 
 /**
  * A group of words that belong together, for example "Travel". A row of the `topics` table.

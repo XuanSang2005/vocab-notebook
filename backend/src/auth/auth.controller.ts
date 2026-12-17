@@ -1,3 +1,10 @@
+import {
+  type AuthProvider,
+  isAuthProvider,
+  safeNextPath,
+  type SignInFailure,
+  type SignInMethod,
+} from '@inkling/shared'
 import { timingSafeEqual } from 'node:crypto'
 import {
   Body,
@@ -13,14 +20,9 @@ import {
 } from '@nestjs/common'
 import type { CookieOptions, Request, Response } from 'express'
 import {
-  type AuthProvider,
-  isAuthProvider,
   NEXT_COOKIE,
-  safeNextPath,
   SESSION_COOKIE,
   SESSION_LIFETIME,
-  type SignInFailure,
-  type SignInMethod,
   STATE_COOKIE,
   STATE_LIFETIME,
 } from './auth.rules'

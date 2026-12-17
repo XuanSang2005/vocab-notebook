@@ -1,49 +1,9 @@
-/**
- * Limits for a word. The column sizes in word.entity.ts and the frontend's WORD_LIMITS
- * (frontend/src/types/word.ts) use the same numbers.
- */
-export const WORD_LIMITS = {
-  termMax: 80,
-  meaningMax: 500,
-  exampleMax: 500,
-  tagsMax: 8,
-  tagMax: 24,
-  /** A tag is lower-case letters and digits, with single hyphens between them. */
-  tagPattern: /^[a-z0-9]+(-[a-z0-9]+)*$/,
-  /** How the term is said, in IPA, for example "/ˈæp.əl/". */
-  ipaMax: 80,
-  /** The user's own notes on the word; may run over several lines. */
-  notesMax: 1000,
-  /** The key words of the term (see word-focus.ts): never longer than the term. */
-  focusMax: 80,
-  /** The most words one import (POST /api/words/import) may hold. */
-  importMax: 500,
-}
+import { PARTS_OF_SPEECH, WORD_LIMITS } from '@inkling/shared'
 
 /**
- * The parts of speech a word can be marked with. The frontend's PARTS_OF_SPEECH
- * (frontend/src/types/word.ts) is the same list; the column is varchar(20).
+ * The rules of a word that only the server applies. The limits, the parts of speech and how
+ * terms are compared are shared with the frontend (@inkling/shared, shared/src/word.ts).
  */
-export const PARTS_OF_SPEECH = [
-  'noun',
-  'verb',
-  'adjective',
-  'adverb',
-  'pronoun',
-  'preposition',
-  'conjunction',
-  'interjection',
-  'phrase',
-  'idiom',
-  'phrasal-verb',
-  'other',
-] as const
-export type PartOfSpeech = (typeof PARTS_OF_SPEECH)[number]
-
-/** True when `value` is one of PARTS_OF_SPEECH. */
-export function isPartOfSpeech(value: unknown): value is PartOfSpeech {
-  return typeof value === 'string' && (PARTS_OF_SPEECH as readonly string[]).includes(value)
-}
 
 /**
  * Cleans up a part of speech as it was sent: "  Noun " becomes "noun", and empty text becomes
@@ -72,15 +32,6 @@ export function normaliseTags(value: unknown): unknown {
   const tags = value.map((tag: unknown) => (typeof tag === 'string' ? normaliseTag(tag) : tag))
   // A Set keeps only the first of each value, in the order they were added.
   return [...new Set(tags)]
-}
-
-/**
- * A term as it is compared to find a word the user already has: no difference of case, of
- * spacing, or of how accents are stored. The frontend's `normaliseTerm`
- * (frontend/src/components/word-form/duplicates.ts) compares the same way.
- */
-export function normaliseTerm(term: string): string {
-  return term.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
 }
 
 /**
@@ -137,13 +88,4 @@ export const IMPORT_SKIP_REASONS = {
   alreadyInTopic: 'Already in this topic.',
   alreadyUnsorted: 'Already among your words without a topic.',
   repeated: 'Appears more than once in the import.',
-}
-
-/**
- * A term as it is compared to find a word the user already has: no difference of case, of
- * spacing, or of how accents are stored. The frontend's normaliseTerm
- * (frontend/src/components/word-form/duplicates.ts) does the same.
- */
-export function comparableTerm(term: string): string {
-  return term.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase()
 }
